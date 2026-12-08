@@ -13,25 +13,30 @@ export interface OpcionesDeepSeek {
   baseUrl: string
   timeoutMs: number
   maxTokens: number
+  /** Etiqueta del proveedor real; por defecto «deepseek». */
+  proveedor?: string
   fetchImpl?: typeof fetch
 }
 
 /**
- * Adaptador real del puerto EntrevistadorIA para la API de DeepSeek.
+ * Adaptador del puerto EntrevistadorIA para cualquier API compatible con
+ * OpenAI (`POST /chat/completions`). Sirve igual para DeepSeek, tokenharbor u
+ * otro proveedor: el proveedor se elige con variables de entorno, no con código.
  * Solo envía texto transcripto y el contexto mínimo; nunca audio ni atributos
  * marcados como sensibles.
  */
 export class DeepSeekEntrevistador implements EntrevistadorIA {
-  readonly proveedor = 'deepseek'
+  readonly proveedor: string
   private readonly opciones: OpcionesDeepSeek
 
   constructor(opciones: OpcionesDeepSeek) {
     this.opciones = opciones
+    this.proveedor = opciones.proveedor ?? 'deepseek'
   }
 
   async entrevistar(peticion: PeticionEntrevista): Promise<RespuestaEntrevista> {
     if (!this.opciones.apiKey) {
-      throw new ErrorConfiguracion('Falta la clave de DeepSeek.')
+      throw new ErrorConfiguracion(`Falta la clave del proveedor de IA (${this.proveedor}).`)
     }
     const system = [
       'Eres una entrevistadora cálida y respetuosa de una persona mayor.',

@@ -14,10 +14,13 @@ export const envSchema = z
     ESQUEMA_RECUERDOS_PATH: opcionalNoVacio,
 
     IA_MODE: z.enum(['demo', 'real']).default('demo'),
-    IA_PROVIDER: z.enum(['fake', 'deepseek', 'segundo']).default('fake'),
+    IA_PROVIDER: z.enum(['fake', 'deepseek', 'tokenharbor', 'segundo']).default('fake'),
     DEEPSEEK_API_KEY: opcionalNoVacio,
     DEEPSEEK_MODEL: z.string().min(1).default('deepseek-chat'),
     DEEPSEEK_BASE_URL: z.string().url().default('https://api.deepseek.com'),
+    TOKENHARBOR_API_KEY: opcionalNoVacio,
+    TOKENHARBOR_MODEL: z.string().min(1).default('deepseek-v4.1-flash:free'),
+    TOKENHARBOR_BASE_URL: z.string().url().default('https://tokenharbor.ai/v1'),
     SEGUNDO_PROVEEDOR_API_KEY: opcionalNoVacio,
     SEGUNDO_PROVEEDOR_BASE_URL: z.string().url().optional(),
 
@@ -52,6 +55,13 @@ export const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ['DEEPSEEK_API_KEY'],
         message: 'IA_MODE=real con IA_PROVIDER=deepseek exige DEEPSEEK_API_KEY.'
+      })
+    }
+    if (env.IA_MODE === 'real' && env.IA_PROVIDER === 'tokenharbor' && !env.TOKENHARBOR_API_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['TOKENHARBOR_API_KEY'],
+        message: 'IA_MODE=real con IA_PROVIDER=tokenharbor exige TOKENHARBOR_API_KEY.'
       })
     }
     if (env.IA_MODE === 'real' && env.IA_PROVIDER === 'segundo' && !env.SEGUNDO_PROVEEDOR_API_KEY) {

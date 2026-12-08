@@ -85,6 +85,17 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
         timeoutMs: config.limites.ia.timeoutMs,
         maxTokens: config.limites.ia.maxTokensRespuesta
       })
+    } else if (env.IA_PROVIDER === 'tokenharbor') {
+      // tokenharbor expone una API compatible con OpenAI; el mismo adaptador
+      // sirve cambiando baseUrl, modelo y clave.
+      entrevistador = new DeepSeekEntrevistador({
+        apiKey: env.TOKENHARBOR_API_KEY ?? '',
+        model: env.TOKENHARBOR_MODEL,
+        baseUrl: env.TOKENHARBOR_BASE_URL,
+        timeoutMs: config.limites.ia.timeoutMs,
+        maxTokens: config.limites.ia.maxTokensRespuesta,
+        proveedor: 'tokenharbor'
+      })
     } else if (env.IA_PROVIDER === 'segundo') {
       entrevistador = new SegundoProveedorEntrevistador()
     } else {
