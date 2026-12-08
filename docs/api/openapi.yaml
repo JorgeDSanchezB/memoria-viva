@@ -16,6 +16,7 @@ tags:
   - name: Ella
   - name: Admin
   - name: Exportacion
+  - name: Salud
 
 components:
   securitySchemes:
@@ -152,6 +153,27 @@ components:
         tipo: { type: string }
         mensaje: { type: string }
         resueltaEn: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    Capitulo:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        personaId: { type: string, format: uuid }
+        numero: { type: integer }
+        titulo: { type: string }
+        estado: { type: string, enum: [borrador, listo] }
+        createdAt: { type: string, format: date-time }
+
+    Libro:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        personaId: { type: string, format: uuid }
+        titulo: { type: string }
+        estado: { type: string, enum: [borrador, generando, listo, error] }
+        version: { type: integer }
+        generadoEn: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
 
   parameters:
@@ -316,7 +338,21 @@ paths:
           schema: { type: string, format: uuid }
       requestBody:
         required: true
+        description: |
+          Se acepta `multipart/form-data` (recomendado: el audio viaja como binario,
+          sin base64) o `application/json` con `audioBase64` para audios pequeños.
+          El límite real de audio es `config/limits.yaml → audio.maxBytes`.
         content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                  description: Audio del turno. Formatos en `audio.mimePermitidos`.
+                duracionMs: { type: integer, example: 38000 }
+                texto: { type: string, maxLength: 4000 }
           application/json:
             schema:
               type: object
@@ -520,6 +556,36 @@ paths:
         '404': { $ref: '#/components/responses/Problema' }
 
   /api/v1/admin/personas/{id}/dispositivos:
+    get:
+      tags: [Admin]
+      summary: Lista los enlaces de dispositivo de la persona.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: Página de dispositivos (sin el token, solo metadatos).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        nombre: { type: string }
+                        ultimoUsoEn: { type: string, format: date-time, nullable: true }
+                        createdAt: { type: string, format: date-time }
+                  siguienteCursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
     post:
       tags: [Admin]
       summary: Crea un enlace de dispositivo.
@@ -640,3 +706,381 @@ paths:
                   borrado: { type: boolean }
         '404': { $ref: '#/components/responses/Problema' }
         '422': { $ref: '#/components/responses/Problema' }
+
+  # ---------------------------------------------------------------------------
+  # Sondas de operación
+  # ---------------------------------------------------------------------------
+
+  /api/v1/salud:
+    get:
+      tags: [Salud]
+      summary: Sonda de vida.
+      description: No toca base de datos ni servicios externos.
+      responses:
+        '200':
+          description: Proceso en pie.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado: { type: string, example: ok }
+                  demo: { type: boolean }
+                  proveedorIA: { type: string, example: tokenharbor }
+                  esquema: { type: string, example: v1 }
+                  repositorios: { type: string, example: memoria }
+                  cola: { type: string, example: memoria }
+                  hora: { type: string, format: date-time }
+
+  /api/v1/salud/listo:
+    get:
+      tags: [Salud]
+      summary: Sonda de disponibilidad.
+      description: Devuelve 503 si los repositorios no responden.
+      responses:
+        '200':
+          description: Listo para recibir tráfico.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  estado: { type: string, example: listo }
+                  comprobaciones:
+                    type: object
+                    additionalProperties: { type: string }
+                  hora: { type: string, format: date-time }
+        '503':
+          description: Alguna dependencia no responde.
+
+  /health:
+    get:
+      tags: [Salud]
+      summary: Alias de /api/v1/salud.
+      responses:
+        '200': { description: Proceso en pie. }
+
+  /ready:
+    get:
+      tags: [Salud]
+      summary: Alias de /api/v1/salud/listo.
+      responses:
+        '200': { description: Listo. }
+        '503': { description: Degradado. }
+
+  # ---------------------------------------------------------------------------
+  # Sesión del familiar y del dispositivo
+  # ---------------------------------------------------------------------------
+
+  /api/v1/auth/sesion:
+    get:
+      tags: [Auth]
+      summary: Devuelve el familiar autenticado.
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Sesión vigente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  familiar:
+                    type: object
+                    properties:
+                      familiarId: { type: string, format: uuid }
+                      nombre: { type: string }
+                      email: { type: string, format: email }
+                      rol: { type: string, enum: [admin, editor] }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /api/v1/audio/{ref}:
+    get:
+      tags: [Ella]
+      summary: Descarga el audio de un turno.
+      description: Exige JWT de familia o el token del dispositivo dueño de la sesión.
+      security:
+        - deviceBearer: []
+        - adminBearer: []
+      parameters:
+        - name: ref
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Audio binario.
+          content:
+            audio/webm:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  # ---------------------------------------------------------------------------
+  # Panel: configuración, resumen, sesiones y alertas
+  # ---------------------------------------------------------------------------
+
+  /api/v1/admin/config:
+    get:
+      tags: [Admin]
+      summary: Esquema, tipos, etapas y límites vigentes.
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Configuración efectiva del servidor.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  esquema: { type: object }
+                  tipos:
+                    type: array
+                    items: { type: object }
+                  etapas:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        titulo: { type: string }
+                  limites: { type: object }
+                  demo: { type: boolean }
+                  etapaInicial: { type: string }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /api/v1/admin/personas/{id}/resumen:
+    get:
+      tags: [Admin]
+      summary: Contadores del panel (recuerdos, sesiones, alertas pendientes).
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Resumen de la persona.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recuerdos: { type: integer }
+                  recuerdosPorRevisar: { type: integer }
+                  sesiones: { type: integer }
+                  alertasPendientes: { type: integer }
+                  ultimaActividadEn: { type: string, format: date-time, nullable: true }
+                  dispositivoActivo: { type: boolean }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/personas/{id}/sesiones:
+    get:
+      tags: [Admin]
+      summary: Lista las sesiones de la persona.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: Página de sesiones.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Sesion' }
+                  siguienteCursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /api/v1/admin/sesiones/{id}/turnos:
+    get:
+      tags: [Admin]
+      summary: Lista los turnos de una sesión (incluido el modo acompañado).
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: Página de turnos.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Turno' }
+                  siguienteCursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/personas/{id}/alertas:
+    get:
+      tags: [Admin]
+      summary: Lista las alertas de bienestar.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: Página de alertas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        personaId: { type: string, format: uuid }
+                        nivel: { type: string, enum: [cuidado, urgente] }
+                        motivo: { type: string }
+                        resueltaEn: { type: string, format: date-time, nullable: true }
+                        createdAt: { type: string, format: date-time }
+                  siguienteCursor: { type: string, nullable: true }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /api/v1/admin/alertas/{id}/resolver:
+    post:
+      tags: [Admin]
+      summary: Marca una alerta como atendida.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Alerta resuelta.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  alerta: { type: object }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/dispositivos/{id}:
+    delete:
+      tags: [Admin]
+      summary: Revoca un enlace de dispositivo.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Enlace revocado. }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/personas/{id}/libro:
+    get:
+      tags: [Admin]
+      summary: Devuelve el último libro y sus capítulos.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Libro vigente.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  libro: { $ref: '#/components/schemas/Libro' }
+                  capitulos:
+                    type: array
+                    items: { $ref: '#/components/schemas/Capitulo' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/recuerdos/{id}:
+    get:
+      tags: [Admin]
+      summary: Devuelve un recuerdo.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Recuerdo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recuerdo' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+    patch:
+      tags: [Admin]
+      summary: Corrige un recuerdo en cuarentena.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                titulo: { type: string }
+                texto: { type: string }
+                tipo: { type: string }
+                atributos: { type: object }
+      responses:
+        '200':
+          description: Recuerdo actualizado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recuerdo' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '422': { $ref: '#/components/responses/Problema' }
+    delete:
+      tags: [Admin]
+      summary: Borra un recuerdo concreto.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Recuerdo borrado. }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }

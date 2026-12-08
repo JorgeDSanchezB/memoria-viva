@@ -123,12 +123,44 @@ export async function construirApp(contenedor: Contenedor): Promise<FastifyInsta
     })
   })
 
-  app.get('/api/v1/salud', async () => ({
+  // Sonda de vida: no toca dependencias. Sirve para saber si el proceso está en pie.
+  const salud = async (): Promise<Record<string, unknown>> => ({
     estado: 'ok',
     demo: contenedor.env.IA_MODE === 'demo',
     proveedorIA: contenedor.entrevistador.proveedor,
-    esquema: contenedor.config.esquema.version
-  }))
+    esquema: contenedor.config.esquema.version,
+    repositorios: contenedor.env.REPO_MODE,
+    cola: contenedor.env.QUEUE_MODE,
+    hora: new Date().toISOString()
+  })
+
+  // Sonda de disponibilidad: comprueba que los repositorios responden.
+  // Si falla, el orquestador no debe enviar tráfico a esta instancia.
+  const disponibilidad = async (
+    request: { log: { error: (e: unknown) => void } },
+    reply: { code: (n: number) => { send: (b: unknown) => unknown } }
+  ) => {
+    const comprobaciones: Record<string, string> = {}
+    let listo = true
+    try {
+      await contenedor.repos.personas.contar()
+      comprobaciones.repositorios = 'ok'
+    } catch (error) {
+      request.log.error(error)
+      comprobaciones.repositorios = 'error'
+      listo = false
+    }
+    return reply.code(listo ? 200 : 503).send({
+      estado: listo ? 'listo' : 'degradado',
+      comprobaciones,
+      hora: new Date().toISOString()
+    })
+  }
+
+  app.get('/api/v1/salud', salud)
+  app.get('/health', salud)
+  app.get('/api/v1/salud/listo', disponibilidad)
+  app.get('/ready', disponibilidad)
 
   await rutasAuth(app, contenedor)
   await rutasPersonas(app, contenedor)
