@@ -1,0 +1,15 @@
+# Heurística de bienestar. Si el texto de la usuaria contiene alguna de estas
+# señales, la sesión ofrece cierre y se notifica al familiar en el panel.
+# No es diagnóstico: solo una señal de cuidado configurable.
+version: 1
+senalesAngustia:
+  - no quiero seguir
+  - no quiero vivir
+  - me quiero morir
+  - estoy muy sola
+  - no aguanto más
+  - nadie me quiere
+  - me siento un estorbo
+  - quiero desaparecer
+umbralCoincidencias: 1
+mensajeCierre: "Gracias por contarme esto. Podemos parar cuando tú quieras. ¿Quieres cerrar la conversación y descansar?"

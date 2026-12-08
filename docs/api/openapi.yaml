@@ -1,0 +1,642 @@
+openapi: 3.0.3
+info:
+  title: Memoria Viva API
+  version: 1.0.0
+  description: |
+    Contrato de la API de Memoria Viva. Todos los listados aceptan `limit` y `cursor`.
+    El cursor es opaco (base64url de `createdAt|id`) y nunca debe construirse a mano.
+    Los errores usan `application/problem+json` (RFC 7807).
+  contact:
+    name: Familia Memoria Viva
+servers:
+  - url: http://localhost:3001
+    description: API local
+tags:
+  - name: Auth
+  - name: Ella
+  - name: Admin
+  - name: Exportacion
+
+components:
+  securitySchemes:
+    adminBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Token devuelto por /api/v1/auth/login.
+    deviceBearer:
+      type: http
+      scheme: bearer
+      description: Token de dispositivo de larga duración, vinculado a la persona y revocable.
+
+  schemas:
+    Problema:
+      type: object
+      required: [type, title, status, detail, instance, code]
+      properties:
+        type:
+          type: string
+          example: urn:memoria-viva:problem:validacion
+        title:
+          type: string
+          example: Solicitud inválida
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+          example: Revisa los campos enviados.
+        instance:
+          type: string
+          example: /api/v1/admin/personas/.../recuerdos
+        code:
+          type: string
+          example: validacion
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              path:
+                type: string
+              message:
+                type: string
+
+    Persona:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        fechaNacimiento: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    AlcanceConsentimiento:
+      type: object
+      required: [conversacionIA, audioAlmacenado, exportacionFamiliar]
+      properties:
+        conversacionIA: { type: boolean }
+        audioAlmacenado: { type: boolean }
+        exportacionFamiliar: { type: boolean }
+
+    Consentimiento:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        personaId: { type: string, format: uuid }
+        version: { type: integer }
+        alcance: { $ref: '#/components/schemas/AlcanceConsentimiento' }
+        estado: { type: string, enum: [activo, revocado] }
+        otorgadoEn: { type: string, format: date-time }
+        revocadoEn: { type: string, format: date-time, nullable: true }
+        motivoRevocacion: { type: string, nullable: true }
+
+    Sesion:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        personaId: { type: string, format: uuid }
+        estado: { type: string, enum: [activa, cerrada] }
+        iniciadaEn: { type: string, format: date-time }
+        cerradaEn: { type: string, format: date-time, nullable: true }
+        cierreSugerido: { type: boolean }
+
+    Turno:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        sesionId: { type: string, format: uuid }
+        rol: { type: string, enum: [usuaria, ia] }
+        estado: { type: string, enum: [recibido, transcribiendo, respondido, requiere_revision] }
+        transcripcion: { type: string, nullable: true }
+        texto: { type: string, nullable: true }
+        intentos: { type: integer }
+        errorCodigo: { type: string, nullable: true }
+        sugerenciaCierre: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    Recuerdo:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        personaId: { type: string, format: uuid }
+        tipo: { type: string }
+        titulo: { type: string }
+        atributos:
+          type: object
+          additionalProperties: true
+          description: Atributos validados contra el esquema versionado.
+        erroresValidacion:
+          type: array
+          items: { type: string }
+        esquemaVersion: { type: string }
+        estado: { type: string, enum: [borrador, listo, requiere_revision, excluido] }
+        sensibilidad: { type: string, enum: [normal, intimo] }
+        createdAt: { type: string, format: date-time }
+
+    PaginaRecuerdos:
+      type: object
+      required: [items, siguienteCursor, tieneMas]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Recuerdo' }
+        siguienteCursor: { type: string, nullable: true }
+        tieneMas: { type: boolean }
+
+    AlertaBienestar:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        personaId: { type: string, format: uuid }
+        nivel: { type: string, enum: [cuidado, urgente] }
+        tipo: { type: string }
+        mensaje: { type: string }
+        resueltaEn: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      description: Número máximo de elementos. Se recorta al límite configurado.
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+      description: Cursor opaco devuelto por la página anterior.
+    EstadoRecuerdo:
+      name: estado
+      in: query
+      schema: { type: string, enum: [borrador, listo, requiere_revision, excluido] }
+    TipoRecuerdo:
+      name: tipo
+      in: query
+      schema: { type: string }
+
+  responses:
+    Problema:
+      description: Error RFC 7807.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+    NoAutenticado:
+      description: Falta o es inválido el token.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problema' }
+
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Entra al panel de familia.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+      responses:
+        '200':
+          description: Token JWT.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  familiar:
+                    type: object
+                    properties:
+                      familiarId: { type: string, format: uuid }
+                      nombre: { type: string }
+                      email: { type: string }
+                      rol: { type: string }
+                  expiraEn: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '429': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/ella/config:
+    get:
+      tags: [Ella]
+      summary: Configuración visible para la conversación.
+      security: [{ deviceBearer: [] }]
+      responses:
+        '200':
+          description: Persona, esquema, tipos, etapas, límites y modo demo.
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /api/v1/ella/sesion:
+    get:
+      tags: [Ella]
+      summary: Sesión activa de la persona.
+      security: [{ deviceBearer: [] }]
+      responses:
+        '200':
+          description: Sesión activa o null.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sesion:
+                    nullable: true
+                    allOf: [{ $ref: '#/components/schemas/Sesion' }]
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /api/v1/ella/sesiones:
+    post:
+      tags: [Ella]
+      summary: Abre una sesión nueva si no hay una activa.
+      security: [{ deviceBearer: [] }]
+      responses:
+        '201':
+          description: Sesión creada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sesion: { $ref: '#/components/schemas/Sesion' }
+        '403':
+          description: Consentimiento revocado o ausente.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /api/v1/ella/sesiones/{id}/turnos:
+    parameters:
+      - { $ref: '#/components/parameters/Cursor' }
+      - { $ref: '#/components/parameters/Limit' }
+    get:
+      tags: [Ella]
+      summary: Lista los turnos de la sesión.
+      security: [{ deviceBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Página de turnos.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Turno' }
+                  siguienteCursor: { type: string, nullable: true }
+                  tieneMas: { type: boolean }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+    post:
+      tags: [Ella]
+      summary: Guarda un turno de la usuaria y encola su procesamiento.
+      description: |
+        El turno se guarda antes de llamar a la IA. El audio se almacena y nunca se
+        envía a un tercero. La respuesta es 202: la pregunta de la IA aparece al
+        consultar de nuevo los turnos.
+      security: [{ deviceBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                audioBase64: { type: string }
+                mime: { type: string, example: audio/webm }
+                duracionMs: { type: integer }
+                texto: { type: string, maxLength: 4000 }
+      responses:
+        '202':
+          description: Turno guardado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  turno: { $ref: '#/components/schemas/Turno' }
+        '403':
+          description: Consentimiento revocado o sesión cerrada.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problema' }
+        '422': { $ref: '#/components/responses/Problema' }
+        '429': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/ella/sesiones/{id}/cerrar:
+    post:
+      tags: [Ella]
+      summary: Cierra la sesión.
+      security: [{ deviceBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Sesión cerrada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sesion: { $ref: '#/components/schemas/Sesion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/personas:
+    get:
+      tags: [Admin]
+      summary: Lista personas.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: Página de personas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Persona' }
+                  siguienteCursor: { type: string, nullable: true }
+                  tieneMas: { type: boolean }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+
+  /api/v1/admin/personas/{id}/recuerdos:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - { $ref: '#/components/parameters/Limit' }
+      - { $ref: '#/components/parameters/Cursor' }
+      - { $ref: '#/components/parameters/EstadoRecuerdo' }
+      - { $ref: '#/components/parameters/TipoRecuerdo' }
+    get:
+      tags: [Admin]
+      summary: Lista recuerdos con paginación por cursor.
+      security: [{ adminBearer: [] }]
+      responses:
+        '200':
+          description: Página de recuerdos.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginaRecuerdos' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+    post:
+      tags: [Admin]
+      summary: Crea un recuerdo desde el formulario de curaduría.
+      description: |
+        Si el esquema valida, el recuerdo queda `listo`. Si no, queda
+        `requiere_revision` (cuarentena) con los errores. Los datos que superan
+        los límites de seguridad se rechazan con 422.
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo, atributos]
+              properties:
+                tipo: { type: string }
+                atributos: { type: object, additionalProperties: true }
+      responses:
+        '201':
+          description: Recuerdo creado (válido o en cuarentena).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recuerdo: { $ref: '#/components/schemas/Recuerdo' }
+                  validacion:
+                    type: object
+                    properties:
+                      ok: { type: boolean }
+                      errores:
+                        type: array
+                        items: { type: string }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '422': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/recuerdos/{id}/validar:
+    post:
+      tags: [Admin]
+      summary: Saca un recuerdo de cuarentena si ya es válido.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Recuerdo validado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  recuerdo: { $ref: '#/components/schemas/Recuerdo' }
+        '404': { $ref: '#/components/responses/Problema' }
+        '422': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/personas/{id}/consentimientos:
+    post:
+      tags: [Admin]
+      summary: Otorga un consentimiento versionado.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [alcance]
+              properties:
+                alcance: { $ref: '#/components/schemas/AlcanceConsentimiento' }
+      responses:
+        '201':
+          description: Consentimiento creado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consentimiento' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/consentimientos/{id}/revocar:
+    post:
+      tags: [Admin]
+      summary: Revoca el consentimiento y bloquea la IA.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                motivo: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Consentimiento revocado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Consentimiento' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/personas/{id}/dispositivos:
+    post:
+      tags: [Admin]
+      summary: Crea un enlace de dispositivo.
+      description: El token crudo se devuelve una sola vez y se guarda su hash.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre]
+              properties:
+                nombre: { type: string }
+      responses:
+        '201':
+          description: Token crudo del enlace.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+
+  /api/v1/admin/personas/{id}/libro/generar:
+    post:
+      tags: [Admin]
+      summary: Encola la generación del libro.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '202':
+          description: Generación encolada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  encolado: { type: boolean }
+
+  /api/v1/admin/personas/{id}/libro/exportacion:
+    get:
+      tags: [Exportacion]
+      summary: Exporta el libro en HTML o PDF.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: formato
+          in: query
+          schema: { type: string, enum: [html, pdf], default: html }
+      responses:
+        '200':
+          description: Documento exportado.
+          content:
+            text/html:
+              schema: { type: string }
+            application/pdf:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/personas/{id}/exportacion:
+    get:
+      tags: [Exportacion]
+      summary: Exporta todos los datos de la persona en JSON.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Exportación completa.
+          content:
+            application/json:
+              schema: { type: object }
+
+  /api/v1/admin/personas/{id}:
+    delete:
+      tags: [Admin]
+      summary: Borra la persona y todos sus datos en cascada.
+      description: Requiere confirmación exacta `BORRAR <nombre>`.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmacion]
+              properties:
+                confirmacion: { type: string }
+      responses:
+        '200':
+          description: Borrado completado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  borrado: { type: boolean }
+        '404': { $ref: '#/components/responses/Problema' }
+        '422': { $ref: '#/components/responses/Problema' }

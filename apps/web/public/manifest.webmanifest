@@ -1,0 +1,31 @@
+{
+  "name": "Memoria Viva",
+  "short_name": "Memoria Viva",
+  "description": "Conversaciones guiadas para reconstruir la historia de vida de una persona querida.",
+  "lang": "es",
+  "start_url": "/ella",
+  "display": "standalone",
+  "background_color": "#FBF7F0",
+  "theme_color": "#0F5132",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+# Tipos de recuerdo admitidos. Añadir un tipo nuevo = añadir una entrada aquí
+# y un renderizador en el frontend (src/components/recuerdos/renderers.tsx).
+# Los campos deben existir en config/esquema-recuerdos.v1.json.
+version: 1
+
+tipos:
+  - id: anecdota
+    etiqueta: Anécdota
+    descripcion: Una historia con principio y fin.
+    camposObligatorios: [titulo, descripcion]
+    camposOpcionales: [fecha, etiquetas, personasMencionadas]
+    plantillaCapitulo:
+      titulo: "{{titulo}}"
+      cuerpo: "{{descripcion}}"
+
+  - id: persona
+    etiqueta: Persona querida
+    descripcion: Alguien que dejó huella.
+    camposObligatorios: [titulo, descripcion]
+    camposOpcionales: [personasMencionadas, fecha, etiquetas]
+    plantillaCapitulo:
+      titulo: "{{titulo}}"
+      cuerpo: "{{descripcion}}"
+
+  - id: objeto
+    etiqueta: Objeto con memoria
+    descripcion: Una cosa que guarda una historia.
+    camposObligatorios: [titulo, descripcion]
+    camposOpcionales: [fecha, etiquetas]
+    plantillaCapitulo:
+      titulo: "{{titulo}}"
+      cuerpo: "{{descripcion}}"
+
+  - id: carta
+    etiqueta: Carta antigua
+    descripcion: Palabras escritas que siguen vivas.
+    camposObligatorios: [titulo, descripcion]
+    camposOpcionales: [fecha, personasMencionadas, etiquetas]
+    plantillaCapitulo:
+      titulo: "{{titulo}}"
+      cuerpo: "{{descripcion}}"
+

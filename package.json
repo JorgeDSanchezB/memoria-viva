@@ -1,0 +1,23 @@
+{
+  "name": "memoria-viva",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Memoria Viva: entrevistas conversacionales guiadas por IA para reconstruir historias de vida.",
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/shared"
+  ],
+  "scripts": {
+    "build": "npm run build -w @memoria-viva/shared && npm run build -w @memoria-viva/api && npm run build -w @memoria-viva/web",
+    "test": "npm run test -w @memoria-viva/api",
+    "test:e2e": "npm run test:e2e -w @memoria-viva/web",
+    "typecheck": "npm run typecheck -w @memoria-viva/shared && npm run typecheck -w @memoria-viva/api && npm run typecheck -w @memoria-viva/web",
+    "config:validate": "npm run config:validate -w @memoria-viva/api",
+    "dev": "npm run dev -w @memoria-viva/api & npm run dev -w @memoria-viva/web & wait"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,179 @@
+import { PrismaClient } from '@prisma/client'
+import { cargarEnv, type Env } from './config/env.js'
+import { cargarConfiguracion, type Configuracion } from './config/index.js'
+import type { Repositorios } from './ports/repositorios.js'
+import type { EntrevistadorIA } from './ports/entrevistador-ia.js'
+import type { Transcriptor } from './ports/transcriptor.js'
+import type { AlmacenAudio } from './ports/almacenamiento-audio.js'
+import type { PuertoCola } from './ports/cola.js'
+import type { ExportadorLibro } from './ports/exportador-libro.js'
+import { RepositoriosMemoria } from './adapters/repositorios/memoria.js'
+import { PrismaClientRepositorios } from './adapters/repositorios/prisma.js'
+import { DeepSeekEntrevistador } from './adapters/ia/deepseek.js'
+import { FakeDeepSeekEntrevistador, SegundoProveedorEntrevistador } from './adapters/ia/fake.js'
+import { DemoTranscriptor, WhisperLocalTranscriptor, WebSpeechTranscriptor } from './adapters/stt/transcriptores.js'
+import { AlmacenAudioLocal } from './adapters/audio/local.js'
+import { AlmacenAudioS3 } from './adapters/audio/s3.js'
+import { ColaBullMQ } from './adapters/cola/bullmq.js'
+import { ColaMemoria } from './adapters/cola/memoria.js'
+import { ExportadorHtmlLibro } from './adapters/exportador/html.js'
+import { ExportadorPdfLibro } from './adapters/exportador/pdf.js'
+import { ServicioAuth } from './services/auth.js'
+import { ServicioConsentimiento } from './services/consentimiento.js'
+import { ServicioSesiones } from './services/sesiones.js'
+import { ProcesadorTurnos } from './services/procesador-turnos.js'
+import { ServicioRecuerdos } from './services/recuerdos.js'
+import { ServicioLibro } from './services/libro.js'
+import { ServicioDatos } from './services/datos.js'
+
+export interface Contenedor {
+  env: Env
+  config: Configuracion
+  repos: Repositorios
+  entrevistador: EntrevistadorIA
+  transcriptor: Transcriptor
+  almacen: AlmacenAudio
+  cola: PuertoCola
+  exportadores: Record<'html' | 'pdf', ExportadorLibro>
+  auth: ServicioAuth
+  consentimiento: ServicioConsentimiento
+  sesiones: ServicioSesiones
+  procesador: ProcesadorTurnos
+  recuerdos: ServicioRecuerdos
+  libro: ServicioLibro
+  datos: ServicioDatos
+  cerrar: () => Promise<void>
+}
+
+export interface OpcionesContenedor {
+  env: Env
+  config: Configuracion
+  repos?: Repositorios
+  entrevistador?: EntrevistadorIA
+  transcriptor?: Transcriptor
+  almacen?: AlmacenAudio
+  cola?: PuertoCola
+  exportadores?: Record<'html' | 'pdf', ExportadorLibro>
+}
+
+/**
+ * Contenedor de dependencias. La única parte del sistema que conoce los
+ * adaptadores concretos; servicios, rutas y frontend dependen de puertos.
+ */
+export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
+  const { env, config } = opciones
+  let prisma: PrismaClient | null = null
+  let repos = opciones.repos
+  if (!repos) {
+    if (env.REPO_MODE === 'prisma') {
+      prisma = new PrismaClient()
+      repos = new PrismaClientRepositorios(prisma)
+    } else {
+      repos = new RepositoriosMemoria()
+    }
+  }
+
+  let entrevistador = opciones.entrevistador
+  if (!entrevistador) {
+    if (env.IA_MODE === 'demo') {
+      entrevistador = new FakeDeepSeekEntrevistador()
+    } else if (env.IA_PROVIDER === 'deepseek') {
+      entrevistador = new DeepSeekEntrevistador({
+        apiKey: env.DEEPSEEK_API_KEY ?? '',
+        model: env.DEEPSEEK_MODEL,
+        baseUrl: env.DEEPSEEK_BASE_URL,
+        timeoutMs: config.limites.ia.timeoutMs,
+        maxTokens: config.limites.ia.maxTokensRespuesta
+      })
+    } else if (env.IA_PROVIDER === 'segundo') {
+      entrevistador = new SegundoProveedorEntrevistador()
+    } else {
+      entrevistador = new FakeDeepSeekEntrevistador()
+    }
+  }
+
+  const transcriptor =
+    opciones.transcriptor ??
+    (env.STT_MODE === 'whisper'
+      ? new WhisperLocalTranscriptor(env.WHISPER_URL ?? 'http://localhost:8080')
+      : env.STT_MODE === 'webspeech'
+        ? new WebSpeechTranscriptor()
+        : new DemoTranscriptor())
+
+  const almacen =
+    opciones.almacen ??
+    (env.AUDIO_STORAGE === 's3'
+      ? new AlmacenAudioS3({
+          endpoint: env.S3_ENDPOINT ?? '',
+          region: env.S3_REGION,
+          bucket: env.S3_BUCKET,
+          accessKey: env.S3_ACCESS_KEY ?? '',
+          secretKey: env.S3_SECRET_KEY ?? ''
+        })
+      : new AlmacenAudioLocal(env.AUDIO_LOCAL_DIR))
+
+  const exportadores =
+    opciones.exportadores ?? {
+      html: new ExportadorHtmlLibro(),
+      pdf: new ExportadorPdfLibro()
+    }
+
+  const auth = new ServicioAuth(repos, env.JWT_SECRET, env.JWT_TTL_HOURS)
+  const consentimiento = new ServicioConsentimiento(repos)
+  const procesador = new ProcesadorTurnos(
+    repos,
+    config,
+    entrevistador,
+    transcriptor,
+    almacen,
+    consentimiento
+  )
+  const libro = new ServicioLibro(repos, config, exportadores)
+  const recuerdos = new ServicioRecuerdos(repos, config)
+
+  let cola = opciones.cola
+  if (!cola) {
+    if (env.QUEUE_MODE === 'bullmq') {
+      cola = new ColaBullMQ(env.REDIS_URL ?? 'redis://localhost:6379')
+    } else {
+      cola = new ColaMemoria({
+        procesarTurno: (trabajo) => procesador.procesar(trabajo.turnoId).then(() => undefined),
+        generarLibro: (trabajo) => libro.generar(trabajo.personaId).then(() => undefined)
+      })
+    }
+  }
+
+  const sesiones = new ServicioSesiones(repos, config, almacen, cola, consentimiento)
+  const datos = new ServicioDatos(repos, config, almacen)
+
+  return {
+    env,
+    config,
+    repos,
+    entrevistador,
+    transcriptor,
+    almacen,
+    cola,
+    exportadores,
+    auth,
+    consentimiento,
+    sesiones,
+    procesador,
+    recuerdos,
+    libro,
+    datos,
+    cerrar: async () => {
+      await cola?.cerrar()
+      if (prisma) await prisma.$disconnect()
+    }
+  }
+}
+
+export function cargarTodo(envFuente: Record<string, string | undefined> = process.env): {
+  env: Env
+  config: Configuracion
+} {
+  const env = cargarEnv(envFuente)
+  const config = cargarConfiguracion(env.CONFIG_DIR, env.ESQUEMA_RECUERDOS_PATH)
+  return { env, config }
+}

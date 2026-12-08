@@ -1,0 +1,137 @@
+export type EstadoRecuerdo = 'borrador' | 'listo' | 'requiere_revision' | 'excluido'
+export type EstadoSesion = 'activa' | 'cerrada'
+export type EstadoConsentimiento = 'activo' | 'revocado'
+export type RolTurno = 'usuaria' | 'ia'
+export type EstadoTurno = 'recibido' | 'transcribiendo' | 'respondido' | 'requiere_revision'
+export type EstadoLibro = 'borrador' | 'generando' | 'listo' | 'error'
+
+export interface IEntity {
+  id: string
+  createdAt: Date
+}
+
+export interface Persona extends IEntity {
+  nombre: string
+  fechaNacimiento: Date | null
+  biografia: string | null
+  updatedAt: Date
+}
+
+export interface Familiar extends IEntity {
+  nombre: string
+  email: string
+  passwordHash: string
+  rol: 'admin' | 'editor'
+  updatedAt: Date
+}
+
+export interface AlcanceConsentimiento {
+  conversacionIA: boolean
+  audioAlmacenado: boolean
+  exportacionFamiliar: boolean
+}
+
+export interface Consentimiento extends IEntity {
+  personaId: string
+  version: number
+  alcance: AlcanceConsentimiento
+  estado: EstadoConsentimiento
+  otorgadoEn: Date
+  otorgadoPor: string | null
+  revocadoEn: Date | null
+  revocadoPor: string | null
+  motivoRevocacion: string | null
+}
+
+export interface SesionEntrevista extends IEntity {
+  personaId: string
+  tokenDispositivoId: string | null
+  estado: EstadoSesion
+  iniciadaEn: Date
+  ultimaActividadEn: Date
+  cerradaEn: Date | null
+  cierreSugerido: boolean
+}
+
+export interface Turno extends IEntity {
+  sesionId: string
+  rol: RolTurno
+  estado: EstadoTurno
+  audioRef: string | null
+  audioSha256: string | null
+  transcripcion: string | null
+  texto: string | null
+  confianza: number | null
+  intentos: number
+  errorCodigo: string | null
+  procesadoEn: Date | null
+}
+
+export interface Recuerdo extends IEntity {
+  personaId: string
+  sesionId: string | null
+  turnoId: string | null
+  capituloId: string | null
+  tipo: string
+  titulo: string
+  atributos: Record<string, unknown>
+  erroresValidacion: string[]
+  esquemaVersion: string
+  estado: EstadoRecuerdo
+  sensibilidad: 'normal' | 'intimo'
+  validadoPor: string | null
+  validadoEn: Date | null
+  updatedAt: Date
+}
+
+export interface Capitulo extends IEntity {
+  personaId: string
+  numero: number
+  titulo: string
+  estado: 'borrador' | 'listo'
+  updatedAt: Date
+}
+
+export interface Libro extends IEntity {
+  personaId: string
+  titulo: string
+  estado: EstadoLibro
+  version: number
+  generadoEn: Date | null
+  updatedAt: Date
+}
+
+export interface AlertaBienestar extends IEntity {
+  personaId: string
+  sesionId: string | null
+  turnoId: string | null
+  nivel: 'cuidado' | 'urgente'
+  tipo: string
+  mensaje: string
+  resueltaEn: Date | null
+}
+
+export interface TokenDispositivo extends IEntity {
+  personaId: string
+  tokenHash: string
+  nombre: string
+  ultimoUsoEn: Date | null
+  revocadoEn: Date | null
+  expiresAt: Date | null
+}
+
+export interface Pagina<T> {
+  items: T[]
+  siguienteCursor: string | null
+  tieneMas: boolean
+}
+
+export interface FiltroPaginacion {
+  limit: number
+  cursor?: string | null
+}
+
+export type ResultadoCreacionRecuerdo = {
+  recuerdo: Recuerdo
+  validacion: { ok: boolean; errores: string[] }
+}

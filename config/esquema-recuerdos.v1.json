@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "memoriaviva://esquema-recuerdos.v1.json",
+  "title": "Atributos de un recuerdo",
+  "description": "Esquema versionado de atributos extensibles. Añadir un atributo nuevo solo requiere editarlo y reiniciar; el núcleo no cambia. x-label se usa en la interfaz y x-sensible marca campos que nunca se envían a la IA.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "titulo",
+    "descripcion",
+    "etapa"
+  ],
+  "properties": {
+    "titulo": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200,
+      "x-label": "Título",
+      "x-order": 1
+    },
+    "descripcion": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 4000,
+      "x-label": "Historia",
+      "x-order": 2
+    },
+    "etapa": {
+      "type": "string",
+      "enum": [
+        "infancia",
+        "juventud",
+        "adultez",
+        "madurez",
+        "vejez"
+      ],
+      "x-label": "Etapa de vida",
+      "x-order": 3
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date",
+      "x-label": "Fecha aproximada",
+      "x-order": 4
+    },
+    "etiquetas": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+      },
+      "x-label": "Etiquetas",
+      "x-order": 5
+    },
+    "personasMencionadas": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "x-label": "Personas mencionadas",
+      "x-order": 6
+    },
+    "ingredientes": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+      },
+      "x-label": "Ingredientes",
+      "x-order": 7
+    },
+    "pasos": {
+      "type": "array",
+      "maxItems": 30,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "x-label": "Pasos",
+      "x-order": 8
+    },
+    "notasPrivadas": {
+      "type": "string",
+      "maxLength": 1000,
+      "x-label": "Notas privadas de la familia",
+      "x-sensible": true,
+      "x-order": 99
+    }
+  },
+  "version": "v1"
+}

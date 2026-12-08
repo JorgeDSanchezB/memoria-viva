@@ -1,0 +1,60 @@
+# Límites operativos de Memoria Viva.
+# Todos los valores se validan al arrancar la API (src/config/limits.ts).
+# Cambiar un límite no requiere tocar código.
+version: 1
+
+audio:
+  maxBytes: 5242880          # 5 MiB por turno
+  maxDuracionMs: 300000      # 5 minutos por turno
+  mimePermitidos:
+    - audio/webm
+    - audio/ogg
+    - audio/mp4
+    - audio/mpeg
+    - audio/wav
+
+sesion:
+  maxDuracionMs: 3600000     # 1 hora por sesión
+  maxTurnos: 120
+  inactividadCierreMs: 900000
+
+paginacion:
+  limitPorDefecto: 20
+  limitMaximo: 100
+
+recuerdos:
+  maxAtributos: 40
+  maxProfundidadJson: 4
+  maxLongitudTexto: 4000
+  maxTamanoAtributosBytes: 16384
+  maxEtiquetas: 12
+  maxCarpetasPorCapitulo: 200
+
+capitulos:
+  max: 30
+  maxRecuerdosPorCapitulo: 200
+
+ia:
+  timeoutMs: 20000
+  maxReintentos: 5
+  backoffInicialMs: 1000
+  backoffMultiplicador: 2
+  backoffMaxMs: 60000
+  maxTokensRespuesta: 300
+  contextoTurnos: 6
+  maxEntradasHistorial: 12
+
+stt:
+  confianzaMinima: 0.6
+  maxDuracionBloqueMs: 30000
+
+tts:
+  voz: es-ES
+  rate: 0.9
+  pitch: 1
+
+seguridad:
+  rateLimitGeneralPerMin: 120
+  rateLimitTurnosPerMin: 20
+  rateLimitLoginPerMin: 5
+  maxTamanoBodyJson: 262144

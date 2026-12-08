@@ -1,0 +1,350 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import type {
+  EsquemaRecuerdosDTO,
+  PersonaDTO,
+  RecuerdoDTO,
+  TipoRecuerdoDTO
+} from '@memoria-viva/shared'
+import { api, tokenAdmin } from '../../../lib/api'
+import { useCarga } from '../../../lib/useCarga'
+import { NavAdmin } from '../../../components/organisms/NavAdmin'
+import { Estado, Tarjeta } from '../../../components/atoms/Tarjeta'
+import { Boton } from '../../../components/atoms/Boton'
+import { ListaRecuerdosVirtual } from '../../../components/organisms/ListaRecuerdosVirtual'
+import { RecuerdoRenderer } from '../../../components/recuerdos/renderers'
+
+interface ConfigAdmin {
+  esquema: EsquemaRecuerdosDTO
+  tipos: TipoRecuerdoDTO[]
+  etapas: Array<{ id: string; titulo: string }>
+  demo: boolean
+}
+
+interface PaginaRecuerdos {
+  items: RecuerdoDTO[]
+  siguienteCursor: string | null
+  tieneMas: boolean
+}
+
+export default function PaginaRecuerdos() {
+  const router = useRouter()
+  const token = tokenAdmin()
+  useEffect(() => {
+    if (!token) router.replace('/admin/login')
+  }, [token, router])
+
+  const [items, setItems] = useState<RecuerdoDTO[]>([])
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [tieneMas, setTieneMas] = useState(false)
+  const [filtroEstado, setFiltroEstado] = useState('')
+  const [filtroTipo, setFiltroTipo] = useState('')
+  const [seleccionado, setSeleccionado] = useState<RecuerdoDTO | null>(null)
+  const [cargandoMas, setCargandoMas] = useState(false)
+  const [mensaje, setMensaje] = useState<string | null>(null)
+  const [creando, setCreando] = useState(false)
+  const [nuevo, setNuevo] = useState({
+    tipo: 'anecdota',
+    titulo: '',
+    descripcion: '',
+    etapa: 'infancia'
+  })
+
+  const carga = useCarga(async () => {
+    const config = await api<ConfigAdmin>('/api/v1/admin/config')
+    const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=1')
+    const personaId = personas.items[0]?.id
+    if (!personaId) throw new Error('No hay ninguna persona creada.')
+    const pagina = await api<PaginaRecuerdos>(
+      `/api/v1/admin/personas/${personaId}/recuerdos?limit=50`
+    )
+    setItems(pagina.items)
+    setCursor(pagina.siguienteCursor)
+    setTieneMas(pagina.tieneMas)
+    setNuevo((v) => ({ ...v, etapa: config.etapas[0]?.id ?? 'infancia' }))
+    return { config, personaId }
+  })
+
+  const fetchPagina = async (cursorActual: string | null): Promise<PaginaRecuerdos> => {
+    if (!carga.datos) throw new Error('La configuración aún no está cargada.')
+    const parametros = new URLSearchParams({ limit: '50' })
+    if (cursorActual) parametros.set('cursor', cursorActual)
+    if (filtroEstado) parametros.set('estado', filtroEstado)
+    if (filtroTipo) parametros.set('tipo', filtroTipo)
+    return api<PaginaRecuerdos>(
+      `/api/v1/admin/personas/${carga.datos.personaId}/recuerdos?${parametros.toString()}`
+    )
+  }
+
+  const aplicarFiltros = async (): Promise<void> => {
+    setCargandoMas(true)
+    try {
+      const pagina = await fetchPagina(null)
+      setItems(pagina.items)
+      setCursor(pagina.siguienteCursor)
+      setTieneMas(pagina.tieneMas)
+    } catch {
+      setMensaje('No se pudo aplicar el filtro.')
+    } finally {
+      setCargandoMas(false)
+    }
+  }
+
+  const cargarMas = async (): Promise<void> => {
+    if (!cursor || cargandoMas) return
+    setCargandoMas(true)
+    try {
+      const pagina = await fetchPagina(cursor)
+      setItems((previos) => [...previos, ...pagina.items])
+      setCursor(pagina.siguienteCursor)
+      setTieneMas(pagina.tieneMas)
+    } catch {
+      setMensaje('No se pudo cargar la siguiente página.')
+    } finally {
+      setCargandoMas(false)
+    }
+  }
+
+  const validar = async (): Promise<void> => {
+    if (!seleccionado) return
+    try {
+      await api(`/api/v1/admin/recuerdos/${seleccionado.id}/validar`, { metodo: 'POST' })
+      setMensaje('Recuerdo validado.')
+      setSeleccionado(null)
+      await aplicarFiltros()
+    } catch (motivo) {
+      setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo validar.')
+    }
+  }
+
+  const borrar = async (): Promise<void> => {
+    if (!seleccionado) return
+    if (!window.confirm('¿Borrar este recuerdo? Esta acción no se puede deshacer.')) return
+    try {
+      await api(`/api/v1/admin/recuerdos/${seleccionado.id}`, { metodo: 'DELETE' })
+      setSeleccionado(null)
+      await aplicarFiltros()
+    } catch (motivo) {
+      setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo borrar.')
+    }
+  }
+
+  const crear = async (evento: React.FormEvent): Promise<void> => {
+    evento.preventDefault()
+    if (!carga.datos) return
+    setCreando(true)
+    try {
+      const respuesta = await api<{ recuerdo: RecuerdoDTO; validacion: { ok: boolean } }>(
+        `/api/v1/admin/personas/${carga.datos.personaId}/recuerdos`,
+        {
+          metodo: 'POST',
+          cuerpo: {
+            tipo: nuevo.tipo,
+            atributos: {
+              titulo: nuevo.titulo,
+              descripcion: nuevo.descripcion,
+              etapa: nuevo.etapa
+            }
+          }
+        }
+      )
+      setMensaje(
+        respuesta.validacion.ok
+          ? 'Recuerdo creado.'
+          : 'Recuerdo guardado para revisar: revisa los campos marcados.'
+      )
+      setNuevo({ tipo: 'anecdota', titulo: '', descripcion: '', etapa: nuevo.etapa })
+      await aplicarFiltros()
+    } catch (motivo) {
+      setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo crear.')
+    } finally {
+      setCreando(false)
+    }
+  }
+
+  return (
+    <>
+      <NavAdmin />
+      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
+        <h1 className="text-[32px] font-bold">Recuerdos</h1>
+        <Estado cargando={carga.cargando} error={carga.error} onReintentar={carga.recargar}>
+          {carga.datos ? (
+            <>
+              {mensaje ? (
+                <p role="status" className="rounded-xl bg-tealClaro p-3 text-[17px] text-teal">
+                  {mensaje}
+                </p>
+              ) : null}
+
+              <Tarjeta>
+                <h2 className="text-[22px] font-bold">Añadir un recuerdo</h2>
+                <form onSubmit={crear} className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[17px] font-semibold" htmlFor="tipo">
+                      Tipo
+                    </label>
+                    <select
+                      id="tipo"
+                      value={nuevo.tipo}
+                      onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })}
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-2 text-[17px]"
+                    >
+                      {carga.datos.config.tipos.map((tipo) => (
+                        <option key={tipo.id} value={tipo.id}>
+                          {tipo.etiqueta}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[17px] font-semibold" htmlFor="etapa">
+                      Etapa
+                    </label>
+                    <select
+                      id="etapa"
+                      value={nuevo.etapa}
+                      onChange={(e) => setNuevo({ ...nuevo, etapa: e.target.value })}
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-2 text-[17px]"
+                    >
+                      {carga.datos.config.etapas.map((etapa) => (
+                        <option key={etapa.id} value={etapa.id}>
+                          {etapa.titulo}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[17px] font-semibold" htmlFor="titulo">
+                      Título
+                    </label>
+                    <input
+                      id="titulo"
+                      value={nuevo.titulo}
+                      onChange={(e) => setNuevo({ ...nuevo, titulo: e.target.value })}
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[17px]"
+                      required
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[17px] font-semibold" htmlFor="descripcion">
+                      Historia
+                    </label>
+                    <textarea
+                      id="descripcion"
+                      value={nuevo.descripcion}
+                      onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })}
+                      className="mt-1 min-h-[96px] w-full rounded-xl border-2 border-stone-300 px-3 text-[17px]"
+                      required
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Boton variante="primario" type="submit" disabled={creando}>
+                      {creando ? 'Guardando…' : 'Guardar recuerdo'}
+                    </Boton>
+                  </div>
+                </form>
+              </Tarjeta>
+
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label className="block text-[16px] font-semibold" htmlFor="filtro-estado">
+                    Estado
+                  </label>
+                  <select
+                    id="filtro-estado"
+                    value={filtroEstado}
+                    onChange={(e) => setFiltroEstado(e.target.value)}
+                    className="mt-1 min-h-[48px] rounded-xl border-2 border-stone-300 px-2 text-[17px]"
+                  >
+                    <option value="">Todos</option>
+                    <option value="listo">Listo</option>
+                    <option value="requiere_revision">Para revisar</option>
+                    <option value="borrador">Borrador</option>
+                    <option value="excluido">Excluido</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[16px] font-semibold" htmlFor="filtro-tipo">
+                    Tipo
+                  </label>
+                  <select
+                    id="filtro-tipo"
+                    value={filtroTipo}
+                    onChange={(e) => setFiltroTipo(e.target.value)}
+                    className="mt-1 min-h-[48px] rounded-xl border-2 border-stone-300 px-2 text-[17px]"
+                  >
+                    <option value="">Todos</option>
+                    {carga.datos.config.tipos.map((tipo) => (
+                      <option key={tipo.id} value={tipo.id}>
+                        {tipo.etiqueta}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Boton onClick={() => void aplicarFiltros()} disabled={cargandoMas}>
+                  Filtrar
+                </Boton>
+              </div>
+
+              {items.length === 0 && !carga.cargando ? (
+                <p className="rounded-xl bg-stone-100 p-4 text-[18px]">
+                  No hay recuerdos con estos filtros.
+                </p>
+              ) : (
+                <ListaRecuerdosVirtual
+                  items={items}
+                  onSeleccionar={setSeleccionado}
+                  seleccionadoId={seleccionado?.id}
+                />
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[17px] text-stone-500">
+                  {items.length} recuerdos cargados{tieneMas ? ' · hay más' : ''}
+                </p>
+                {tieneMas ? (
+                  <Boton onClick={() => void cargarMas()} disabled={cargandoMas}>
+                    {cargandoMas ? 'Cargando…' : 'Cargar más'}
+                  </Boton>
+                ) : null}
+              </div>
+
+              {seleccionado ? (
+                <aside className="fixed inset-y-0 right-0 z-20 w-full max-w-lg overflow-y-auto border-l border-stone-200 bg-white p-4 shadow-xl">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="text-[24px] font-bold">Detalle</h2>
+                    <button
+                      type="button"
+                      onClick={() => setSeleccionado(null)}
+                      className="min-h-[48px] rounded-xl border-2 border-stone-300 px-3 text-[18px] font-semibold"
+                    >
+                      Cerrar
+                    </button>
+                  </div>
+                  <RecuerdoRenderer
+                    recuerdo={seleccionado}
+                    esquema={carga.datos.config.esquema}
+                    tipos={carga.datos.config.tipos}
+                  />
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Boton
+                      variante="primario"
+                      onClick={() => void validar()}
+                      disabled={seleccionado.estado === 'listo'}
+                    >
+                      Validar
+                    </Boton>
+                    <Boton variante="peligro" onClick={() => void borrar()}>
+                      Borrar
+                    </Boton>
+                  </div>
+                </aside>
+              ) : null}
+            </>
+          ) : null}
+        </Estado>
+      </main>
+    </>
+  )
+}

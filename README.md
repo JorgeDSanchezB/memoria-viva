@@ -1,0 +1,166 @@
+# Memoria Viva
+
+Aplicación web que acompaña a una persona mayor en la reconstrucción de su historia de vida mediante entrevistas conversacionales guiadas por IA, y convierte esas conversaciones en un libro de recuerdos digital exportable a HTML y PDF.
+
+La usuaria final conversa por voz en `/ella`, en su propio smartphone, sin instalar nada. La familia administra, cura, exporta y borra desde `/admin`.
+
+## Arranque en tres comandos
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+Abre:
+
+- Conversación: <http://localhost:3000/ella?t=demo-dispositivo-madre-2026>
+- Panel de familia: <http://localhost:3000/admin/login>
+  - Correo: `familia@memoriaviva.local`
+  - Contraseña: `familiar-demo-2026`
+
+El arranque por defecto es `IA_MODE=demo`: usa `FakeDeepSeekEntrevistador`, no necesita clave de DeepSeek ni red. La UI muestra el aviso «Modo demo».
+
+## Qué incluye
+
+- Backend Node.js 20 + TypeScript + Fastify + Prisma + PostgreSQL 16.
+- Frontend Next.js 14 + React 18 + Tailwind, una sola web responsive (`/ella` y `/admin`).
+- Cola BullMQ sobre Redis para transcripción, respuesta de IA y generación de capítulos.
+- Audio en almacenamiento local o compatible con S3 (MinIO).
+- STT local con faster-whisper, Web Speech API o modo demo; TTS con Web Speech API o Piper.
+- Esquema de atributos JSONB versionado (`config/esquema-recuerdos.v1.json`).
+- Banco de 45 preguntas en `config/preguntas.yaml`, validado al arrancar.
+- Migraciones Prisma versionadas y seed de demostración claramente identificado.
+- Pruebas Vitest (41) y Playwright (10 E2E) sin red ni credenciales reales.
+- Documentación de decisiones en `docs/decisions/` y contrato OpenAPI en `docs/api/openapi.yaml`.
+
+## Desarrollo local
+
+```bash
+npm install
+npm run build
+npm test
+npm run test:e2e
+```
+
+`npm run test:e2e` arranca la API en modo memoria con 5.000 recuerdos de demostración y la web compilada; no necesita Docker, Redis ni PostgreSQL.
+
+Para ejecutar la API sin Docker:
+
+```bash
+cd apps/api
+IA_MODE=demo REPO_MODE=memoria QUEUE_MODE=memoria \
+JWT_SECRET=clave-de-desarrollo-1234567890 \
+CONFIG_DIR=../../config \
+npx tsx src/server.ts
+```
+
+## Contrato de la API
+
+Resumen:
+
+- `POST /api/v1/auth/login`
+- `GET /api/v1/ella/config`
+- `GET|POST /api/v1/ella/sesiones`
+- `GET|POST /api/v1/ella/sesiones/:id/turnos`
+- `POST /api/v1/ella/sesiones/:id/cerrar`
+- `GET|POST /api/v1/admin/personas`
+- `GET|POST /api/v1/admin/personas/:id/recuerdos`
+- `PATCH /api/v1/admin/recuerdos/:id`
+- `POST /api/v1/admin/recuerdos/:id/validar`
+- `POST /api/v1/admin/personas/:id/consentimientos`
+- `POST /api/v1/admin/consentimientos/:id/revocar`
+- `POST /api/v1/admin/personas/:id/dispositivos`
+- `POST /api/v1/admin/personas/:id/libro/generar`
+- `GET /api/v1/admin/personas/:id/libro/exportacion?formato=html|pdf`
+- `GET /api/v1/admin/personas/:id/exportacion`
+- `DELETE /api/v1/admin/personas/:id`
+
+Todos los listados aceptan `?limit=` y `?cursor=`. El cursor es opaco (base64url de `createdAt|id`), nunca offset. Los errores usan `application/problem+json` (RFC 7807). El detalle completo está en `docs/api/openapi.yaml`.
+
+## Guía de operación para la familia
+
+### 1. Primer inicio
+
+1. Entra en `/admin/login` con las credenciales de demostración.
+2. En **Ajustes**, comprueba que la persona y el consentimiento están creados.
+3. Pulsa **Crear enlace**. Se muestra una sola vez; guárdalo.
+4. Envía el enlace al móvil de tu familiar. Al abrirlo verá la conversación directamente, sin registro ni instalación.
+5. Si quiere instalarla, el navegador ofrece «Añadir a pantalla de inicio»; es opcional.
+
+### 2. Consentimiento
+
+El consentimiento es explícito, versionado y revocable. Se registra quién lo otorga y cuándo.
+
+- **Otorgar**: activa la conversación con IA, el almacenamiento de audio y la exportación familiar.
+- **Revocar**: bloquea de inmediato nuevas sesiones y nuevos turnos. La conversación y el audio ya guardados se conservan hasta que la familia los borre.
+- El panel muestra el historial de versiones y el motivo de revocación.
+
+### 3. Conversación
+
+- La madre abre `/ella` en su móvil con el enlace.
+- Pulsa **Hablar** y responde con su voz. La pregunta se lee en voz alta y puede repetirse.
+- Si el reconocimiento de voz no está disponible, **Escribir** permite responder con el teclado.
+- **Acompañar** activa el modo acompañado: el familiar abre la web en su dispositivo, se lo pasa a la madre y, al terminar, pulsa **Devolver**. Es un fallback, no el flujo principal.
+- **Cerrar** termina la sesión. Si la IA detecta señales de angustia, ofrece **Cerrar y descansar** y avisa al familiar en el panel.
+- En modo demo no se envía nada a Internet.
+
+### 4. Revisar y curar
+
+- **Recuerdos** lista todos los recuerdos con virtualización y filtros por estado y tipo.
+- Un recuerdo con datos inválidos queda **Para revisar**: no se descarta, se guarda en cuarentena y queda fuera de los capítulos.
+- Abre el recuerdo, corrige los campos y pulsa **Validar**.
+- Puedes añadir recuerdos a mano con el formulario. El tipo y los campos se validan contra el esquema configurado.
+
+### 5. Libro y exportación
+
+- **Libro → Generar libro** agrupa los recuerdos validados por etapa de vida y crea capítulos.
+- **Exportar HTML** o **Exportar PDF** descarga el libro.
+- **Ajustes → Exportar todo (JSON)** descarga persona, consentimientos, sesiones, turnos, recuerdos, capítulos, libros y alertas. Los audios se incluyen como referencias accessibles con autorización.
+
+### 6. Borrado completo
+
+1. En **Ajustes**, escribe exactamente `BORRAR` seguido del nombre de la persona.
+2. Pulsa **Borrar todos los datos**.
+3. Se borra el audio, los turnos, las sesiones, los recuerdos, los capítulos, los libros, las alertas, los consentimientos, los dispositivos y la persona. Si el audio no se puede borrar, la operación se detiene y no se borran los datos para no dejar huérfanos.
+
+### 7. Cambiar a DeepSeek real
+
+1. Copia `.env.example` a `.env`.
+2. Configura `IA_MODE=real`, `IA_PROVIDER=deepseek`, `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` y `DEEPSEEK_BASE_URL`.
+3. Reinicia: `docker compose up -d --build`.
+
+`DEEPSEEK_MODEL` debe contener el identificador exacto del modelo disponible en la cuenta (por ejemplo `deepseek-chat` o el nombre que corresponda a la versión contratada). El nombre exacto lo fija quien despliega; la aplicación no inventa uno.
+
+El audio bruto nunca se envía a DeepSeek. Solo se envía texto transcripto y el contexto mínimo de la conversación, y solo con consentimiento activo. Los atributos marcados como sensibles (`x-sensible`, por ejemplo notas privadas) se excluyen del prompt.
+
+### 8. Copias de seguridad
+
+- PostgreSQL: usa `pg_dump` del servicio `db`.
+- Audio: copia el volumen `audio-local` o el bucket S3 `memoria-viva-audio`.
+- Redis: la cola es reconstruible; no contiene datos de negocio.
+
+## Solución de problemas
+
+- **No se oye la voz**: el navegador debe permitir reproducción y el dispositivo debe tener voces en español. **Repetir** vuelve a leer la pregunta.
+- **No funciona el micrófono**: usa **Escribir**. El reconocimiento de voz depende del navegador (Chrome/Edge/Safari modernos).
+- **El turno queda en «Para revisar»**: la IA no respondió o devolvió contenido inválido. La respuesta de la usuaria está guardada; pulsa **Validar** tras revisar o reintenta la conversación.
+- **429 Too Many Requests**: se ha superado el límite configurado en `config/limits.yaml`. Espera un minuto.
+- **Modo demo**: es el comportamiento esperado sin credenciales. El aviso «Modo demo» siempre está visible.
+
+## Estructura
+
+```text
+apps/api        backend Fastify, Prisma, worker, pruebas
+apps/web        frontend Next.js, panel y vista de conversación, E2E
+packages/shared contratos Zod y tipos compartidos
+config          límites, preguntas, tipos, alertas y esquema JSON
+docs/decisions  decisiones de arquitectura (ADR)
+docs/api        contrato OpenAPI
+```
+
+## Convenciones
+
+- Código e identificadores en inglés; términos de dominio y textos visibles en castellano.
+- Los límites, preguntas, tipos, etiquetas y voces viven en `config/`, no en el código.
+- Los puertos (`EntrevistadorIA`, `Transcriptor`, `SintetizadorVoz`, `CanalConversacion`) se implementan con adaptadores; el núcleo no importa un proveedor.
+- Ninguna prueba usa red, credenciales reales ni Docker.

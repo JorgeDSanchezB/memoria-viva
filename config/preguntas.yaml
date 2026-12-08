@@ -1,0 +1,169 @@
+# Banco de preguntas de Memoria Viva.
+# Cero preguntas hardcodeadas: la IA conversacional recibe la siguiente pregunta
+# de este banco. El fichero se valida al arrancar (esquema en src/config/preguntas.ts).
+# `etapa` debe existir en la lista `etapas`.
+version: 1
+idioma: es
+
+etapas:
+  - id: infancia
+    titulo: Infancia
+    descripcion: Los primeros años, la casa, los juegos, la familia.
+  - id: juventud
+    titulo: Juventud
+    descripcion: Estudios, amistades, primeros amores, trabajo.
+  - id: adultez
+    titulo: Vida adulta
+    descripcion: Pareja, hijos, hogar, oficios y sacrificios.
+  - id: madurez
+    titulo: Madurez
+    descripcion: Los hijos mayores, los nietos, los reencuentros.
+  - id: vejez
+    titulo: Hoy
+    descripcion: Lo que valora ahora, lo que quiere dejar dicho.
+
+preguntas:
+  # Infancia
+  - id: infancia-01
+    etapa: infancia
+    texto: ¿Cuál es tu primer recuerdo de la casa donde creciste?
+  - id: infancia-02
+    etapa: infancia
+    texto: ¿Cómo era una mañana cualquiera en tu casa cuando eras niña?
+  - id: infancia-03
+    etapa: infancia
+    texto: ¿A qué jugabas con tus amigas o tus hermanos?
+  - id: infancia-04
+    etapa: infancia
+    texto: ¿Qué ollas, olores o comidas recuerdas de la cocina de tu madre?
+  - id: infancia-05
+    etapa: infancia
+    texto: ¿Quién te cuidaba cuando estabas enferma?
+  - id: infancia-06
+    etapa: infancia
+    texto: ¿Qué te enseñó tu abuela y se te quedó para siempre?
+  - id: infancia-07
+    etapa: infancia
+    texto: ¿Cómo celebraban la Navidad o las fiestas importantes?
+  - id: infancia-08
+    etapa: infancia
+    texto: ¿Qué lugar de tu infancia te gustaría volver a ver?
+  - id: infancia-09
+    etapa: infancia
+    texto: ¿Hubo alguna temporada difícil que hoy recuerdes con cariño?
+
+  # Juventud
+  - id: juventud-01
+    etapa: juventud
+    texto: ¿Qué hacías cuando tenías quince años?
+  - id: juventud-02
+    etapa: juventud
+    texto: ¿Cómo conociste a tus amigas de toda la vida?
+  - id: juventud-03
+    etapa: juventud
+    texto: ¿Qué estudiaste o qué trabajo aprendiste siendo joven?
+  - id: juventud-04
+    etapa: juventud
+    texto: ¿Cuál fue tu primer sueldo y en qué te lo gastaste?
+  - id: juventud-05
+    etapa: juventud
+    texto: ¿Qué música se escuchaba y dónde bailabas?
+  - id: juventud-06
+    etapa: juventud
+    texto: ¿Cómo era un día de fiesta en tu pueblo o barrio?
+  - id: juventud-07
+    etapa: juventud
+    texto: ¿Qué te daba miedo cuando eras joven?
+  - id: juventud-08
+    etapa: juventud
+    texto: ¿Quién fue tu primer amor y qué recuerdas de esa época?
+  - id: juventud-09
+    etapa: juventud
+    texto: ¿Qué decisión tomaste siendo joven que te trajo hasta aquí?
+
+  # Adultez
+  - id: adultez-01
+    etapa: adultez
+    texto: ¿Cómo era un día normal cuando tus hijos eran pequeños?
+  - id: adultez-02
+    etapa: adultez
+    texto: ¿Qué comidas preparabas cuando había poco dinero?
+  - id: adultez-03
+    etapa: adultez
+    texto: ¿Qué recurso tenías para resolver un problema sin pedir ayuda?
+  - id: adultez-04
+    etapa: adultez
+    texto: ¿Cómo era tu casa cuando la familia estaba reunida?
+  - id: adultez-05
+    etapa: adultez
+    texto: ¿Qué sacrificio hiciste por tu familia que nadie conoce?
+  - id: adultez-06
+    etapa: adultez
+    texto: ¿Qué te gustaba hacer solo para ti?
+  - id: adultez-07
+    etapa: adultez
+    texto: ¿Quién te ayudó cuando más lo necesitabas?
+  - id: adultez-08
+    etapa: adultez
+    texto: ¿Qué tradición creaste en tu familia?
+  - id: adultez-09
+    etapa: adultez
+    texto: ¿Qué momento te hizo sentir más orgullosa de tu familia?
+
+  # Madurez
+  - id: madurez-01
+    etapa: madurez
+    texto: ¿Cómo cambió tu vida cuando los hijos se fueron de casa?
+  - id: madurez-02
+    etapa: madurez
+    texto: ¿Qué hicieron tus nietos que te hizo reír sin parar?
+  - id: madurez-03
+    etapa: madurez
+    texto: ¿Qué le enseñaste a tus nietos que aprendiste de tus mayores?
+  - id: madurez-04
+    etapa: madurez
+    texto: ¿Qué amigo o amiga de la juventud volviste a encontrar?
+  - id: madurez-05
+    etapa: madurez
+    texto: ¿Qué viaje o paseo guardas como especial?
+  - id: madurez-06
+    etapa: madurez
+    texto: ¿Qué cosa pequeña te hace feliz ahora?
+  - id: madurez-07
+    etapa: madurez
+    texto: ¿Qué problema de salud te cambió la forma de vivir?
+  - id: madurez-08
+    etapa: madurez
+    texto: ¿A quién has cuidado y qué te dejó ese cuidado?
+  - id: madurez-09
+    etapa: madurez
+    texto: ¿Qué perdón te gustaría pedir o dar?
+
+  # Vejez
+  - id: vejez-01
+    etapa: vejez
+    texto: ¿Qué te gustaría que tu familia supiera de ti?
+  - id: vejez-02
+    etapa: vejez
+    texto: ¿Qué consejo le darías a una niña que empieza la vida?
+  - id: vejez-03
+    etapa: vejez
+    texto: ¿Qué te da paz al final del día?
+  - id: vejez-04
+    etapa: vejez
+    texto: ¿Qué historia tuya no se ha contado nunca?
+  - id: vejez-05
+    etapa: vejez
+    texto: ¿Con quién te gustaría conversar una vez más?
+  - id: vejez-06
+    etapa: vejez
+    texto: ¿Qué quieres que se recuerde de tu casa?
+  - id: vejez-07
+    etapa: vejez
+    texto: ¿Qué te enorgullece de la persona que eres?
+  - id: vejez-08
+    etapa: vejez
+    texto: ¿Qué te gustaría decirte a ti misma cuando eras joven?
+  - id: vejez-09
+    etapa: vejez
+    texto: Si pudieras dar un mensaje a tu familia dentro de veinte años, ¿qué le dirías?
