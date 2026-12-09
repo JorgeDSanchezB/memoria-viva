@@ -1,8 +1,7 @@
 import 'dotenv/config'
 import { Worker } from 'bullmq'
-import { Redis } from 'ioredis'
 import { cargarTodo, crearContenedor } from './container.js'
-import { COLA_LIBROS, COLA_TURNOS } from './adapters/cola/bullmq.js'
+import { COLA_LIBROS, COLA_TURNOS, opcionesRedisDesdeUrl } from './adapters/cola/bullmq.js'
 
 async function main(): Promise<void> {
   const { env, config } = cargarTodo()
@@ -11,9 +10,7 @@ async function main(): Promise<void> {
     process.exit(1)
   }
   const contenedor = crearContenedor({ env, config })
-  const conexion = new Redis(env.REDIS_URL ?? 'redis://localhost:6379', {
-    maxRetriesPerRequest: null
-  })
+  const connection = opcionesRedisDesdeUrl(env.REDIS_URL ?? 'redis://localhost:6379')
 
   const workerTurnos = new Worker(
     COLA_TURNOS,
@@ -21,7 +18,7 @@ async function main(): Promise<void> {
       const data = job.data as { turnoId: string }
       await contenedor.procesador.procesar(data.turnoId)
     },
-    { connection: conexion, concurrency: 2 }
+    { connection, concurrency: 2 }
   )
   const workerLibros = new Worker(
     COLA_LIBROS,
@@ -29,7 +26,7 @@ async function main(): Promise<void> {
       const data = job.data as { personaId: string }
       await contenedor.libro.generar(data.personaId)
     },
-    { connection: conexion, concurrency: 1 }
+    { connection, concurrency: 1 }
   )
 
   workerTurnos.on('failed', (job, error) => {
@@ -63,7 +60,6 @@ async function main(): Promise<void> {
     clearInterval(intervaloPurga)
     await workerTurnos.close()
     await workerLibros.close()
-    await conexion.quit()
     await contenedor.cerrar()
     process.exit(0)
   }

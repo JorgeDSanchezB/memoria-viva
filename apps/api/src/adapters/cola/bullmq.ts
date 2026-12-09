@@ -1,23 +1,48 @@
 import { Queue } from 'bullmq'
-import { Redis } from 'ioredis'
 import type { PuertoCola, TrabajoLibro, TrabajoTurno } from '../../ports/cola.js'
 
 export const COLA_TURNOS = 'memoria-viva-turnos'
 export const COLA_LIBROS = 'memoria-viva-libros'
+
+export interface OpcionesRedis {
+  host: string
+  port: number
+  username?: string
+  password?: string
+  tls?: Record<string, never>
+  maxRetriesPerRequest: null
+}
+
+/**
+ * Traduce `redis://usuario:clave@host:puerto` a las opciones que espera BullMQ.
+ * Pasar opciones (en vez de una instancia de ioredis) evita acoplar la cola a
+ * una versión concreta del cliente y deja que BullMQ gestione sus conexiones.
+ */
+export function opcionesRedisDesdeUrl(url: string): OpcionesRedis {
+  const parseada = new URL(url)
+  const base: OpcionesRedis = {
+    host: parseada.hostname || 'localhost',
+    port: parseada.port ? Number(parseada.port) : 6379,
+    maxRetriesPerRequest: null
+  }
+  if (parseada.username) base.username = decodeURIComponent(parseada.username)
+  if (parseada.password) base.password = decodeURIComponent(parseada.password)
+  if (parseada.protocol === 'rediss:') base.tls = {}
+  return base
+}
 
 /**
  * Cola de producción sobre Redis/BullMQ. El worker consume los trabajos en
  * apps/api/src/worker.ts; la API solo encola.
  */
 export class ColaBullMQ implements PuertoCola {
-  private readonly conexion: Redis
   private readonly turnos: Queue
   private readonly libros: Queue
 
   constructor(url: string) {
-    this.conexion = new Redis(url, { maxRetriesPerRequest: null })
-    this.turnos = new Queue(COLA_TURNOS, { connection: this.conexion })
-    this.libros = new Queue(COLA_LIBROS, { connection: this.conexion })
+    const connection = opcionesRedisDesdeUrl(url)
+    this.turnos = new Queue(COLA_TURNOS, { connection })
+    this.libros = new Queue(COLA_LIBROS, { connection })
   }
 
   async encolarProcesarTurno(trabajo: TrabajoTurno): Promise<void> {
@@ -39,6 +64,5 @@ export class ColaBullMQ implements PuertoCola {
   async cerrar(): Promise<void> {
     await this.turnos.close()
     await this.libros.close()
-    await this.conexion.quit()
   }
 }
