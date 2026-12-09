@@ -5,16 +5,21 @@ import type { Repositorios } from './ports/repositorios.js'
 import type { EntrevistadorIA } from './ports/entrevistador-ia.js'
 import type { Transcriptor } from './ports/transcriptor.js'
 import type { AlmacenAudio } from './ports/almacenamiento-audio.js'
+import type { AlmacenFotos } from './ports/almacenamiento-fotos.js'
 import type { PuertoCola } from './ports/cola.js'
 import type { ExportadorLibro } from './ports/exportador-libro.js'
 import type { NotificadorAlertas } from './ports/notificador-alertas.js'
+import type { RedactorLibro } from './ports/redactor-libro.js'
 import { RepositoriosMemoria } from './adapters/repositorios/memoria.js'
 import { PrismaClientRepositorios } from './adapters/repositorios/prisma.js'
 import { DeepSeekEntrevistador } from './adapters/ia/deepseek.js'
+import { RedactorIaLibro } from './adapters/ia/redactor-libro.js'
+import { RedactorPlantilla } from './adapters/ia/redactor-plantilla.js'
 import { FakeDeepSeekEntrevistador, SegundoProveedorEntrevistador } from './adapters/ia/fake.js'
 import { DemoTranscriptor, WhisperLocalTranscriptor, WebSpeechTranscriptor } from './adapters/stt/transcriptores.js'
 import { AlmacenAudioLocal } from './adapters/audio/local.js'
 import { AlmacenAudioS3 } from './adapters/audio/s3.js'
+import { AlmacenFotosLocal } from './adapters/fotos/local.js'
 import { ColaBullMQ } from './adapters/cola/bullmq.js'
 import { ColaMemoria } from './adapters/cola/memoria.js'
 import { ExportadorHtmlLibro } from './adapters/exportador/html.js'
@@ -40,6 +45,7 @@ export interface Contenedor {
   entrevistador: EntrevistadorIA
   transcriptor: Transcriptor
   almacen: AlmacenAudio
+  fotos: AlmacenFotos
   cola: PuertoCola
   exportadores: Record<'html' | 'pdf', ExportadorLibro>
   notificador: NotificadorAlertas
@@ -60,9 +66,11 @@ export interface OpcionesContenedor {
   entrevistador?: EntrevistadorIA
   transcriptor?: Transcriptor
   almacen?: AlmacenAudio
+  fotos?: AlmacenFotos
   cola?: PuertoCola
   exportadores?: Record<'html' | 'pdf', ExportadorLibro>
   notificador?: NotificadorAlertas
+  redactor?: RedactorLibro
 }
 
 /**
@@ -132,6 +140,8 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
         })
       : new AlmacenAudioLocal(env.AUDIO_LOCAL_DIR))
 
+  const fotos = opciones.fotos ?? new AlmacenFotosLocal(env.FOTOS_LOCAL_DIR)
+
   const exportadores =
     opciones.exportadores ?? {
       html: new ExportadorHtmlLibro(),
@@ -150,7 +160,10 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
     consentimiento,
     notificador
   )
-  const libro = new ServicioLibro(repos, config, exportadores)
+  const libro = new ServicioLibro(repos, config, exportadores, {
+    redactor: opciones.redactor ?? construirRedactor(env, config),
+    fotos
+  })
   const recuerdos = new ServicioRecuerdos(repos, config)
 
   let cola = opciones.cola
@@ -175,6 +188,7 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
     entrevistador,
     transcriptor,
     almacen,
+    fotos,
     cola,
     exportadores,
     notificador,
@@ -217,4 +231,34 @@ function construirNotificador(env: Env): NotificadorAlertas {
   }
   if (env.ALERTAS_NOTIFICACION === 'ninguno') return new NotificadorNulo()
   return new NotificadorLog()
+}
+
+/**
+ * Redactor del libro. En demo (o sin proveedor real) usa la plantilla, que no
+ * llama a la red y produce un capítulo legible; con proveedor real usa la IA.
+ */
+function construirRedactor(env: Env, config: Configuracion): RedactorLibro {
+  if (env.IA_MODE === 'demo') return new RedactorPlantilla()
+  const maxTokens = config.limites.libro.maxTokensNarracion
+  if (env.IA_PROVIDER === 'deepseek') {
+    return new RedactorIaLibro({
+      apiKey: env.DEEPSEEK_API_KEY ?? '',
+      model: env.DEEPSEEK_MODEL,
+      baseUrl: env.DEEPSEEK_BASE_URL,
+      timeoutMs: config.limites.ia.timeoutMs,
+      maxTokens,
+      proveedor: 'deepseek'
+    })
+  }
+  if (env.IA_PROVIDER === 'tokenharbor') {
+    return new RedactorIaLibro({
+      apiKey: env.TOKENHARBOR_API_KEY ?? '',
+      model: env.TOKENHARBOR_MODEL,
+      baseUrl: env.TOKENHARBOR_BASE_URL,
+      timeoutMs: config.limites.ia.timeoutMs,
+      maxTokens,
+      proveedor: 'tokenharbor'
+    })
+  }
+  return new RedactorPlantilla()
 }

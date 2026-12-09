@@ -142,6 +142,7 @@ export const propiedadEsquemaSchema = z.object({
   'x-label': z.string().optional(),
   'x-order': z.number().optional(),
   'x-sensible': z.boolean().optional(),
+  'x-tipo': z.string().optional(),
   enum: z.array(z.string()).optional(),
   items: z.object({ type: z.string().optional() }).optional()
 })
@@ -189,6 +190,7 @@ export const capituloSchema = z.object({
   personaId: z.string().uuid(),
   numero: z.number().int().positive(),
   titulo: z.string(),
+  texto: z.string().nullable(),
   estado: z.string(),
   createdAt: z.string().datetime()
 })

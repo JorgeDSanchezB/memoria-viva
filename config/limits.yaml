@@ -18,6 +18,13 @@ sesion:
   maxTurnos: 120
   inactividadCierreMs: 900000
 
+fotos:
+  maxBytes: 5242880          # 5 MiB por foto
+  mimePermitidos:
+    - image/jpeg
+    - image/png
+    - image/webp
+
 paginacion:
   limitPorDefecto: 20
   limitMaximo: 100
@@ -33,6 +40,10 @@ recuerdos:
 capitulos:
   max: 30
   maxRecuerdosPorCapitulo: 200
+
+libro:
+  maxRecuerdosNarracion: 12   # recuerdos que se envían a la IA por capítulo
+  maxTokensNarracion: 1200
 
 ia:
   timeoutMs: 20000

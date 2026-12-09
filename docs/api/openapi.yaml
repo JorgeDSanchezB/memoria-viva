@@ -162,6 +162,10 @@ components:
         personaId: { type: string, format: uuid }
         numero: { type: integer }
         titulo: { type: string }
+        texto:
+          type: string
+          nullable: true
+          description: Capítulo narrado. Null si aún no se ha redactado.
         estado: { type: string, enum: [borrador, listo] }
         createdAt: { type: string, format: date-time }
 
@@ -812,6 +816,85 @@ paths:
           description: Audio binario.
           content:
             audio/webm:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/personas/{id}/fotos:
+    post:
+      tags: [Admin]
+      summary: Sube una foto para los recuerdos de la persona.
+      description: |
+        Acepta JPEG, PNG y WebP hasta el límite de `fotos.maxBytes`. Devuelve
+        una referencia opaca que se guarda en el atributo `foto` del recuerdo.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [foto]
+              properties:
+                foto: { type: string, format: binary }
+      responses:
+        '201':
+          description: Foto guardada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  foto:
+                    type: object
+                    properties:
+                      ref: { type: string }
+                      url: { type: string }
+                      bytes: { type: integer }
+                      mime: { type: string }
+                      sha256: { type: string }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '413': { $ref: '#/components/responses/Problema' }
+        '422': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/fotos/{personaId}/{archivo}:
+    get:
+      tags: [Admin, Ella]
+      summary: Devuelve una foto con autorización.
+      description: |
+        Exige JWT de familia o el token del dispositivo de esa persona. El
+        token puede ir en la cabecera o en el parámetro `t`, porque una
+        etiqueta `<img>` no puede enviar cabeceras.
+      security:
+        - adminBearer: []
+        - deviceBearer: []
+      parameters:
+        - name: personaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: archivo
+          in: path
+          required: true
+          schema: { type: string }
+        - name: t
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Imagen binaria.
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/webp:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '404': { $ref: '#/components/responses/Problema' }

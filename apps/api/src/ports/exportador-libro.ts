@@ -1,7 +1,9 @@
 export interface BloqueCapitulo {
-  tipo: 'titulo' | 'parrafo' | 'detalle'
+  tipo: 'titulo' | 'parrafo' | 'detalle' | 'imagen'
   etiqueta?: string
   texto: string
+  /** Solo para tipo «imagen»: bytes ya resueltos, listos para incrustar. */
+  imagen?: { datos: Buffer; mime: string }
 }
 
 export interface DocumentoCapitulo {

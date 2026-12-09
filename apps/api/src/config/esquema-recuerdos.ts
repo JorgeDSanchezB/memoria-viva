@@ -5,6 +5,7 @@ export const propiedadEsquemaSchema = z.object({
   'x-label': z.string().optional(),
   'x-order': z.number().optional(),
   'x-sensible': z.boolean().optional(),
+  'x-tipo': z.string().optional(),
   enum: z.array(z.string()).optional(),
   format: z.string().optional(),
   maxLength: z.number().optional(),

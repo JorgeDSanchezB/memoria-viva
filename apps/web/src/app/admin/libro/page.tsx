@@ -135,9 +135,27 @@ export default function PaginaLibro() {
                         No hay capítulos todavía. Añade y valida recuerdos.
                       </p>
                     ) : (
-                      <ol className="mt-3 list-decimal space-y-2 pl-6 text-[19px]">
+                      <ol className="mt-3 list-decimal space-y-3 pl-6 text-[19px]">
                         {carga.datos.capitulos.map((capitulo) => (
-                          <li key={capitulo.id}>{capitulo.titulo}</li>
+                          <li key={capitulo.id}>
+                            <details open={false}>
+                              <summary className="cursor-pointer font-semibold">
+                                {capitulo.titulo}
+                              </summary>
+                              {capitulo.texto ? (
+                                <div className="mt-2 space-y-3 border-l-4 border-tealClaro pl-4 text-[18px] leading-relaxed">
+                                  {capitulo.texto.split(/\n{2,}/).map((parrafo, i) => (
+                                    <p key={`${capitulo.id}-p-${i}`}>{parrafo}</p>
+                                  ))}
+                                </div>
+                              ) : (
+                                <p className="mt-2 text-[16px] text-stone-500">
+                                  Este capítulo aún no tiene texto narrado: se exportará con los
+                                  recuerdos tal como los contó la persona.
+                                </p>
+                              )}
+                            </details>
+                          </li>
                         ))}
                       </ol>
                     )}

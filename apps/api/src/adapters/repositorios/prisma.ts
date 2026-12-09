@@ -146,6 +146,7 @@ const selectCapitulo = {
   personaId: true,
   numero: true,
   titulo: true,
+  texto: true,
   estado: true,
   createdAt: true,
   updatedAt: true

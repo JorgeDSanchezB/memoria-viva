@@ -75,6 +75,7 @@ services:
       - "3001:3001"
     volumes:
       - audio-local:/data/audio
+      - fotos-local:/data/fotos
 
   worker:
     build:
@@ -96,6 +97,7 @@ services:
         condition: service_completed_successfully
     volumes:
       - audio-local:/data/audio
+      - fotos-local:/data/fotos
 
   web:
     build:
@@ -113,3 +115,4 @@ volumes:
   redisdata:
   miniodata:
   audio-local:
+  fotos-local:

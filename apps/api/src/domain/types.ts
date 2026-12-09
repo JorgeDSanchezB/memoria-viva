@@ -88,6 +88,8 @@ export interface Capitulo extends IEntity {
   personaId: string
   numero: number
   titulo: string
+  /** Texto narrado del capítulo. Null si aún no se ha redactado. */
+  texto: string | null
   estado: 'borrador' | 'listo'
   updatedAt: Date
 }

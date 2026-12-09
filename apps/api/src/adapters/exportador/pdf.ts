@@ -38,6 +38,15 @@ export class ExportadorPdfLibro implements ExportadorLibro {
           doc.font('Helvetica-Bold').fontSize(12).text(bloque.texto)
           doc.moveDown(0.2)
           doc.font('Helvetica').fontSize(11)
+        } else if (bloque.tipo === 'imagen') {
+          if (bloque.imagen) {
+            try {
+              doc.image(bloque.imagen.datos, { fit: [300, 220], align: 'center' })
+              doc.moveDown(0.4)
+            } catch {
+              // Una foto ilegible no debe impedir exportar el libro.
+            }
+          }
         } else if (bloque.tipo === 'parrafo') {
           doc.text(bloque.texto, { lineGap: 3 })
           doc.moveDown(0.25)

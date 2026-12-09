@@ -33,6 +33,8 @@ export class ExportadorHtmlLibro implements ExportadorLibro {
     h2 { font-size: 1.4rem; margin-top: 2rem; border-bottom: 1px solid #d1d5db; padding-bottom: .25rem; }
     .detalle { margin: .25rem 0; }
     .detalle .etiqueta { font-weight: 600; }
+    figure { margin: 1rem 0; text-align: center; }
+    figure img { max-width: 100%; border-radius: 6px; }
     @media print { body { padding: 0; } h2 { break-after: avoid; } }
   </style>
 </head>
@@ -59,6 +61,11 @@ export class ExportadorHtmlLibro implements ExportadorLibro {
 function renderBloque(bloque: BloqueCapitulo): string {
   if (bloque.tipo === 'titulo') {
     return `<h3>${escape(bloque.texto)}</h3>`
+  }
+  if (bloque.tipo === 'imagen') {
+    if (!bloque.imagen) return ''
+    const base64 = bloque.imagen.datos.toString('base64')
+    return `<figure><img src="data:${bloque.imagen.mime};base64,${base64}" alt="" loading="lazy"></figure>`
   }
   if (bloque.tipo === 'parrafo') {
     return `<p>${escape(bloque.texto)}</p>`

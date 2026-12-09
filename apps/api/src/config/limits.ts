@@ -12,6 +12,10 @@ export const limitesSchema = z.object({
     maxTurnos: z.number().int().positive(),
     inactividadCierreMs: z.number().int().positive()
   }),
+  fotos: z.object({
+    maxBytes: z.number().int().positive(),
+    mimePermitidos: z.array(z.string()).min(1)
+  }),
   paginacion: z.object({
     limitPorDefecto: z.number().int().positive(),
     limitMaximo: z.number().int().positive()
@@ -27,6 +31,10 @@ export const limitesSchema = z.object({
   capitulos: z.object({
     max: z.number().int().positive(),
     maxRecuerdosPorCapitulo: z.number().int().positive()
+  }),
+  libro: z.object({
+    maxRecuerdosNarracion: z.number().int().positive(),
+    maxTokensNarracion: z.number().int().positive()
   }),
   ia: z.object({
     timeoutMs: z.number().int().positive(),

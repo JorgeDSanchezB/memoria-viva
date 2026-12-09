@@ -31,6 +31,7 @@ export const envSchema = z
 
     AUDIO_STORAGE: z.enum(['local', 's3']).default('local'),
     AUDIO_LOCAL_DIR: z.string().min(1).default('./tmp/audio'),
+    FOTOS_LOCAL_DIR: z.string().min(1).default('./tmp/fotos'),
     S3_ENDPOINT: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
     S3_REGION: z.string().min(1).default('us-east-1'),
     S3_BUCKET: z.string().min(1).default('memoria-viva-audio'),

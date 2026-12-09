@@ -89,6 +89,7 @@ export function capituloDTO(c: Capitulo) {
     personaId: c.personaId,
     numero: c.numero,
     titulo: c.titulo,
+    texto: c.texto,
     estado: c.estado,
     createdAt: c.createdAt.toISOString()
   }

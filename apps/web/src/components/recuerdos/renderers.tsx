@@ -4,6 +4,26 @@ import { useMemo, type ComponentType } from 'react'
 import type { RecuerdoDTO, EsquemaRecuerdosDTO, TipoRecuerdoDTO } from '@memoria-viva/shared'
 import { Etiqueta } from '../atoms/Tarjeta'
 import { formatearFecha, formatearValor } from '../../lib/formato'
+import { tokenAdmin } from '../../lib/api'
+
+/** Foto del recuerdo. El token va en la URL porque <img> no envía cabeceras. */
+export function FotoRecuerdo({ refFoto }: { refFoto: string }) {
+  const token = tokenAdmin()
+  if (!token) return null
+  const [personaId, archivo] = refFoto.split('/')
+  if (!personaId || !archivo) return null
+  return (
+    <figure className="overflow-hidden rounded-2xl border border-stone-200 bg-stone-50">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`/api/v1/fotos/${encodeURIComponent(personaId)}/${encodeURIComponent(archivo)}?t=${encodeURIComponent(token)}`}
+        alt="Foto del recuerdo"
+        className="max-h-80 w-full object-cover"
+        loading="lazy"
+      />
+    </figure>
+  )
+}
 
 export interface RendererProps {
   recuerdo: RecuerdoDTO
@@ -37,9 +57,16 @@ export function RecuerdoGenerico({
         </p>
       ) : null}
 
+      {esquema.properties.foto?.['x-tipo'] === 'imagen' &&
+      typeof recuerdo.atributos.foto === 'string' &&
+      recuerdo.atributos.foto ? (
+        <FotoRecuerdo refFoto={recuerdo.atributos.foto} />
+      ) : null}
+
       <dl className="grid gap-3 sm:grid-cols-2">
         {propiedades.map(([clave, definicion]) => {
           if (clave === 'titulo' || clave === 'descripcion' || clave === 'etapa') return null
+          if (definicion['x-tipo'] === 'imagen') return null
           if (omitir.includes(clave)) return null
           if (!(clave in recuerdo.atributos)) return null
           const valor = recuerdo.atributos[clave]

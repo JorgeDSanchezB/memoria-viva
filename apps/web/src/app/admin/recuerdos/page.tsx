@@ -46,6 +46,8 @@ export default function PaginaRecuerdos() {
   const [cargandoMas, setCargandoMas] = useState(false)
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [creando, setCreando] = useState(false)
+  const [foto, setFoto] = useState<{ ref: string; url: string } | null>(null)
+  const [subiendoFoto, setSubiendoFoto] = useState(false)
   const [nuevo, setNuevo] = useState({
     tipo: 'anecdota',
     titulo: '',
@@ -146,7 +148,8 @@ export default function PaginaRecuerdos() {
             atributos: {
               titulo: nuevo.titulo,
               descripcion: nuevo.descripcion,
-              etapa: nuevo.etapa
+              etapa: nuevo.etapa,
+              ...(foto ? { foto: foto.ref } : {})
             }
           }
         }
@@ -157,11 +160,37 @@ export default function PaginaRecuerdos() {
           : 'Recuerdo guardado para revisar: revisa los campos marcados.'
       )
       setNuevo({ tipo: 'anecdota', titulo: '', descripcion: '', etapa: nuevo.etapa })
+      setFoto(null)
       await aplicarFiltros()
     } catch (motivo) {
       setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo crear.')
     } finally {
       setCreando(false)
+    }
+  }
+
+  const subirFoto = async (evento: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
+    const archivo = evento.target.files?.[0]
+    if (!archivo || !carga.datos) return
+    setSubiendoFoto(true)
+    try {
+      const cuerpo = new FormData()
+      cuerpo.append('foto', archivo)
+      const respuesta = await fetch(
+        `/api/v1/admin/personas/${carga.datos.personaId}/fotos`,
+        {
+          method: 'POST',
+          headers: token ? { authorization: `Bearer ${token}` } : {},
+          body: cuerpo
+        }
+      )
+      if (!respuesta.ok) throw new Error('No se pudo subir la foto.')
+      const datos = (await respuesta.json()) as { foto: { ref: string; url: string } }
+      setFoto(datos.foto)
+    } catch (motivo) {
+      setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo subir la foto.')
+    } finally {
+      setSubiendoFoto(false)
     }
   }
 
@@ -239,6 +268,29 @@ export default function PaginaRecuerdos() {
                       className="mt-1 min-h-[96px] w-full rounded-xl border-2 border-stone-300 px-3 text-[17px]"
                       required
                     />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[17px] font-semibold" htmlFor="foto">
+                      Foto (opcional)
+                    </label>
+                    <input
+                      id="foto"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={subirFoto}
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 py-3 text-[16px]"
+                    />
+                    {subiendoFoto ? (
+                      <p className="mt-1 text-[15px] text-stone-600">Subiendo la foto…</p>
+                    ) : null}
+                    {foto ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`${foto.url}?t=${encodeURIComponent(token ?? '')}`}
+                        alt="Vista previa de la foto"
+                        className="mt-2 h-32 rounded-xl object-cover"
+                      />
+                    ) : null}
                   </div>
                   <div className="sm:col-span-2">
                     <Boton variante="primario" type="submit" disabled={creando}>

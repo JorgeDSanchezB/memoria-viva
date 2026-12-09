@@ -2,17 +2,31 @@ import { randomUUID } from 'node:crypto'
 import type { Repositorios } from '../ports/repositorios.js'
 import type { Configuracion } from '../config/index.js'
 import type { ExportadorLibro, DocumentoLibro, DocumentoCapitulo, BloqueCapitulo } from '../ports/exportador-libro.js'
+import type { AlmacenFotos } from '../ports/almacenamiento-fotos.js'
+import type { RedactorLibro } from '../ports/redactor-libro.js'
 import type { Recuerdo, Capitulo, Persona } from '../domain/types.js'
 import { ErrorNoEncontrado } from '../domain/errors.js'
 
 export type { DocumentoLibro }
 
+export interface OpcionesServicioLibro {
+  redactor?: RedactorLibro
+  fotos?: AlmacenFotos
+}
+
 export class ServicioLibro {
+  private readonly redactor?: RedactorLibro
+  private readonly fotos?: AlmacenFotos
+
   constructor(
     private readonly repos: Repositorios,
     private readonly config: Configuracion,
-    private readonly exportadores: Record<'html' | 'pdf', ExportadorLibro>
-  ) {}
+    private readonly exportadores: Record<'html' | 'pdf', ExportadorLibro>,
+    opciones: OpcionesServicioLibro = {}
+  ) {
+    this.redactor = opciones.redactor
+    this.fotos = opciones.fotos
+  }
 
   async generar(personaId: string): Promise<{ libroId: string; capitulos: number }> {
     const persona = await this.repos.personas.obtenerPorId(personaId)
@@ -54,6 +68,7 @@ export class ServicioLibro {
         personaId,
         numero,
         titulo: etapa.titulo,
+        texto: null,
         estado: 'listo',
         createdAt: new Date(),
         updatedAt: new Date()
@@ -63,6 +78,10 @@ export class ServicioLibro {
       for (const recuerdo of seleccion) {
         await this.repos.recuerdos.actualizar(recuerdo.id, { capituloId: capitulo.id })
       }
+      const texto = await this.redactarCapitulo(persona, etapa.titulo, seleccion)
+      if (texto) {
+        await this.repos.capitulos.actualizar(capitulo.id, { texto })
+      }
     }
 
     const actualizado = await this.repos.libros.actualizar(libro.id, {
@@ -71,6 +90,42 @@ export class ServicioLibro {
     })
     if (!actualizado) throw new ErrorNoEncontrado('El libro no existe.')
     return { libroId: libro.id, capitulos: numero }
+  }
+
+  /**
+   * Redacta el capítulo con el proveedor configurado. Nunca lanza: si la IA
+   * falla, el capítulo se queda sin texto y se exporta con los recuerdos tal
+   * cual, que es mejor que un libro que no se puede generar.
+   */
+  private async redactarCapitulo(
+    persona: Persona,
+    etapa: string,
+    recuerdos: Recuerdo[]
+  ): Promise<string | null> {
+    if (!this.redactor || recuerdos.length === 0) return null
+    try {
+      const seleccion = recuerdos.slice(0, this.config.limites.libro.maxRecuerdosNarracion)
+      const respuesta = await this.redactor.redactar({
+        persona: persona.nombre,
+        etapa,
+        recuerdos: seleccion.map((recuerdo) => ({
+          titulo: recuerdo.titulo,
+          texto: String(recuerdo.atributos['descripcion'] ?? ''),
+          detalles: this.detallesPublicables(recuerdo)
+        }))
+      })
+      const partes = [respuesta.introduccion, ...respuesta.parrafos]
+        .map((parte) => parte.trim())
+        .filter((parte) => parte.length > 0)
+      return partes.length > 0 ? partes.join('\n\n') : null
+    } catch (error) {
+      console.error(
+        `[libro] no se pudo redactar el capítulo «${etapa}»: ${
+          error instanceof Error ? error.message : 'error desconocido'
+        }`
+      )
+      return null
+    }
   }
 
   async obtener(personaId: string) {
@@ -111,8 +166,26 @@ export class ServicioLibro {
         limit: this.config.limites.capitulos.maxRecuerdosPorCapitulo
       })
       const bloques: BloqueCapitulo[] = []
-      for (const recuerdo of pagina.items) {
-        bloques.push(...this.bloquesDe(recuerdo))
+      if (capitulo.texto) {
+        for (const parrafo of capitulo.texto.split(/\n{2,}/)) {
+          const limpio = parrafo.trim()
+          if (limpio) bloques.push({ tipo: 'parrafo', texto: limpio })
+        }
+        for (const recuerdo of pagina.items) {
+          bloques.push({ tipo: 'titulo', texto: recuerdo.titulo })
+          const imagen = await this.bloqueFoto(recuerdo)
+          if (imagen) bloques.push(imagen)
+          for (const detalle of this.detallesComoBloques(recuerdo)) {
+            bloques.push(detalle)
+          }
+        }
+      } else {
+        for (const recuerdo of pagina.items) {
+          const bloquesRecuerdo = this.bloquesDe(recuerdo)
+          const imagen = await this.bloqueFoto(recuerdo)
+          if (imagen) bloquesRecuerdo.splice(1, 0, imagen)
+          bloques.push(...bloquesRecuerdo)
+        }
       }
       documentos.push({ numero: capitulo.numero, titulo: capitulo.titulo, bloques })
     }
@@ -143,6 +216,7 @@ export class ServicioLibro {
     for (const [clave, definicion] of propiedades) {
       if (usados.has(clave)) continue
       if (!(clave in recuerdo.atributos)) continue
+      if (definicion['x-tipo'] === 'imagen') continue
       const valor = recuerdo.atributos[clave]
       if (valor === null || valor === undefined || valor === '') continue
       if (Array.isArray(valor) && valor.length === 0) continue
@@ -154,6 +228,53 @@ export class ServicioLibro {
       })
     }
     return bloques
+  }
+
+  private detallesComoBloques(recuerdo: Recuerdo): BloqueCapitulo[] {
+    const propiedades = Object.entries(this.config.esquema.properties)
+      .sort((a, b) => (a[1]['x-order'] ?? 50) - (b[1]['x-order'] ?? 50))
+    const bloques: BloqueCapitulo[] = []
+    for (const [clave, definicion] of propiedades) {
+      if (clave === 'titulo' || clave === 'descripcion' || clave === 'foto') continue
+      if (!(clave in recuerdo.atributos)) continue
+      const valor = recuerdo.atributos[clave]
+      if (valor === null || valor === undefined || valor === '') continue
+      if (Array.isArray(valor) && valor.length === 0) continue
+      bloques.push({
+        tipo: 'detalle',
+        etiqueta: definicion['x-label'] ?? clave,
+        texto: this.formatearValor(valor)
+      })
+    }
+    return bloques
+  }
+
+  private detallesPublicables(recuerdo: Recuerdo): Record<string, string> {
+    const detalles: Record<string, string> = {}
+    for (const [clave, definicion] of Object.entries(this.config.esquema.properties)) {
+      if (definicion['x-sensible'] || definicion['x-tipo'] === 'imagen') continue
+      if (clave === 'titulo' || clave === 'descripcion') continue
+      const valor = recuerdo.atributos[clave]
+      if (valor === null || valor === undefined || valor === '') continue
+      detalles[definicion['x-label'] ?? clave] = this.formatearValor(valor)
+    }
+    return detalles
+  }
+
+  private async bloqueFoto(recuerdo: Recuerdo): Promise<BloqueCapitulo | null> {
+    if (!this.fotos) return null
+    const ref = recuerdo.atributos['foto']
+    if (typeof ref !== 'string' || !ref) return null
+    try {
+      const datos = await this.fotos.obtener(ref)
+      return {
+        tipo: 'imagen',
+        texto: '',
+        imagen: { datos, mime: mimeDeRef(ref) }
+      }
+    } catch {
+      return null
+    }
   }
 
   private renderPlantilla(
@@ -174,4 +295,11 @@ export class ServicioLibro {
     if (typeof valor === 'boolean') return valor ? 'Sí' : 'No'
     return String(valor)
   }
+}
+
+function mimeDeRef(ref: string): string {
+  const extension = ref.split('.').pop() ?? ''
+  if (extension === 'png') return 'image/png'
+  if (extension === 'webp') return 'image/webp'
+  return 'image/jpeg'
 }

@@ -25,6 +25,13 @@
       "x-label": "Historia",
       "x-order": 2
     },
+    "foto": {
+      "type": "string",
+      "maxLength": 140,
+      "x-label": "Foto",
+      "x-tipo": "imagen",
+      "x-order": 2.5
+    },
     "etapa": {
       "type": "string",
       "enum": [
