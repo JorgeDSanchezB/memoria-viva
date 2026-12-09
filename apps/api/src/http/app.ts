@@ -71,7 +71,9 @@ export async function construirApp(contenedor: Contenedor): Promise<FastifyInsta
         ...(error.detalles ? { errors: error.detalles } : {})
       })
     }
-    const status = typeof error.statusCode === 'number' ? error.statusCode : 500
+    // Fastify 5 tipa el error como `unknown`: se estrecha aquí, una sola vez.
+    const fallo = error as { statusCode?: number; message?: string }
+    const status = typeof fallo.statusCode === 'number' ? fallo.statusCode : 500
     if (status === 429) {
       return reply.code(429).type('application/problem+json').send({
         type: 'urn:memoria-viva:problem:rate_limit',
@@ -97,7 +99,7 @@ export async function construirApp(contenedor: Contenedor): Promise<FastifyInsta
         type: 'urn:memoria-viva:problem:peticion',
         title: 'Solicitud no válida',
         status,
-        detail: error.message,
+        detail: fallo.message ?? 'Solicitud no válida.',
         instance: request.url,
         code: 'peticion'
       })
