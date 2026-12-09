@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { CapituloDTO, LibroDTO, PersonaDTO } from '@memoria-viva/shared'
 import { api, ApiError, descargarConToken, tokenAdmin } from '../../../lib/api'
 import { useCarga } from '../../../lib/useCarga'
+import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
 import { Estado, Tarjeta } from '../../../components/atoms/Tarjeta'
 import { Boton } from '../../../components/atoms/Boton'
@@ -25,8 +26,8 @@ export default function PaginaLibro() {
   const [generando, setGenerando] = useState(false)
 
   const carga = useCarga(async () => {
-    const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=1')
-    const personaId = personas.items[0]?.id
+    const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=50')
+    const personaId = elegirPersona(personas.items)?.id
     if (!personaId) throw new Error('No hay ninguna persona creada.')
     try {
       const libro = await api<RespuestaLibro>(`/api/v1/admin/personas/${personaId}/libro`)

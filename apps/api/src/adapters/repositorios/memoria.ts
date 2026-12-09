@@ -105,6 +105,17 @@ class FamiliaresMemoria {
   async obtenerPorId(id: string): Promise<Familiar | null> {
     return this.items.get(id) ?? null
   }
+
+  async contar(): Promise<number> {
+    return this.items.size
+  }
+
+  async actualizarPassword(id: string, passwordHash: string): Promise<boolean> {
+    const actual = this.items.get(id)
+    if (!actual) return false
+    this.items.set(id, { ...actual, passwordHash, updatedAt: new Date() })
+    return true
+  }
 }
 
 class ConsentimientosMemoria {

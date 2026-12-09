@@ -3,12 +3,14 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { borrarTokenAdmin } from '../../lib/api'
+import { SelectorPersona } from './SelectorPersona'
 
 const enlaces = [
   { href: '/admin', etiqueta: 'Inicio' },
   { href: '/admin/recuerdos', etiqueta: 'Recuerdos' },
   { href: '/admin/libro', etiqueta: 'Libro' },
-  { href: '/admin/ajustes', etiqueta: 'Ajustes' }
+  { href: '/admin/ajustes', etiqueta: 'Ajustes' },
+  { href: '/admin/cuenta', etiqueta: 'Cuenta' }
 ]
 
 export function NavAdmin() {
@@ -19,6 +21,7 @@ export function NavAdmin() {
         <Link href="/admin" className="text-[20px] font-bold text-teal">
           Memoria Viva
         </Link>
+        <SelectorPersona />
         <nav aria-label="Panel de familia" className="flex flex-wrap gap-2">
           {enlaces.map((enlace) => (
             <Link

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api, ApiError, guardarTokenAdmin } from '../../../lib/api'
 import { Boton } from '../../../components/atoms/Boton'
@@ -80,6 +81,12 @@ export default function PaginaLogin() {
       </form>
       <p className="rounded-xl bg-tealClaro p-3 text-[16px] text-teal">
         En modo demo puedes entrar con familia@memoriaviva.local y la contraseña familiar-demo-2026.
+      </p>
+      <p className="text-[17px] text-stone-600">
+        ¿Primera vez?{' '}
+        <Link href="/admin/registro" className="font-semibold text-teal underline">
+          Crear la cuenta de la familia
+        </Link>
       </p>
     </main>
   )

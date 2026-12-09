@@ -10,7 +10,9 @@ import type { Persona } from '../domain/types.js'
 import {
   ErrorAutenticacion,
   ErrorAutorizacion,
-  ErrorNoEncontrado
+  ErrorConflicto,
+  ErrorNoEncontrado,
+  ErrorValidacion
 } from '../domain/errors.js'
 
 export interface SesionAdmin {
@@ -61,15 +63,8 @@ export class ServicioAuth {
     if (!familiar || !verificarPassword(password, familiar.passwordHash)) {
       throw new ErrorAutenticacion('Correo o contraseña incorrectos.')
     }
-    const exp = Math.floor(Date.now() / 1000) + this.ttlHoras * 3600
-    const payload = { sub: familiar.id, rol: familiar.rol, exp }
-    const cuerpo = base64url(JSON.stringify(payload))
-    const cabecera = base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
-    const firma = createHmac('sha256', this.secret)
-      .update(`${cabecera}.${cuerpo}`)
-      .digest('base64url')
     return {
-      token: `${cabecera}.${cuerpo}.${firma}`,
+      token: this.firmar(familiar.id, familiar.rol),
       familiar: {
         familiarId: familiar.id,
         nombre: familiar.nombre,
@@ -77,6 +72,73 @@ export class ServicioAuth {
         rol: familiar.rol as 'admin' | 'editor'
       }
     }
+  }
+
+  /**
+   * Registra a la primera persona de la familia. Es el único punto de alta
+   * abierto: en cuanto existe un familiar, el registro se cierra y el acceso
+   * se pide a quien administra.
+   */
+  async registrar(
+    nombre: string,
+    email: string,
+    password: string
+  ): Promise<{ token: string; familiar: SesionAdmin }> {
+    const existentes = await this.repos.familiares.contar()
+    if (existentes > 0) {
+      throw new ErrorAutorizacion(
+        'Ya hay una familia registrada. Pide acceso a la persona que administra el panel.'
+      )
+    }
+    const correo = email.trim().toLowerCase()
+    const yaExiste = await this.repos.familiares.obtenerPorEmail(correo)
+    if (yaExiste) throw new ErrorConflicto('Ese correo ya está registrado.', 'email_duplicado')
+    const familiar = await this.repos.familiares.crear({
+      nombre: nombre.trim(),
+      email: correo,
+      passwordHash: hashPassword(password),
+      rol: 'admin'
+    })
+    return {
+      token: this.firmar(familiar.id, familiar.rol),
+      familiar: {
+        familiarId: familiar.id,
+        nombre: familiar.nombre,
+        email: familiar.email,
+        rol: 'admin'
+      }
+    }
+  }
+
+  async cambiarPassword(
+    familiarId: string,
+    passwordActual: string,
+    passwordNueva: string
+  ): Promise<void> {
+    const familiar = await this.repos.familiares.obtenerPorId(familiarId)
+    if (!familiar) throw new ErrorAutenticacion('La sesión no es válida.')
+    if (!verificarPassword(passwordActual, familiar.passwordHash)) {
+      throw new ErrorAutenticacion('La contraseña actual no es correcta.')
+    }
+    if (verificarPassword(passwordNueva, familiar.passwordHash)) {
+      throw new ErrorValidacion('La contraseña nueva debe ser distinta de la actual.')
+    }
+    const actualizado = await this.repos.familiares.actualizarPassword(
+      familiarId,
+      hashPassword(passwordNueva)
+    )
+    if (!actualizado) throw new ErrorAutenticacion('La sesión no es válida.')
+  }
+
+  private firmar(familiarId: string, rol: string): string {
+    const exp = Math.floor(Date.now() / 1000) + this.ttlHoras * 3600
+    const payload = { sub: familiarId, rol, exp }
+    const cuerpo = base64url(JSON.stringify(payload))
+    const cabecera = base64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+    const firma = createHmac('sha256', this.secret)
+      .update(`${cabecera}.${cuerpo}`)
+      .digest('base64url')
+    return `${cabecera}.${cuerpo}.${firma}`
   }
 
   async verificarJwt(token: string): Promise<SesionAdmin> {

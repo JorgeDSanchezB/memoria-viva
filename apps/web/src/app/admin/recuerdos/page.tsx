@@ -10,6 +10,7 @@ import type {
 } from '@memoria-viva/shared'
 import { api, tokenAdmin } from '../../../lib/api'
 import { useCarga } from '../../../lib/useCarga'
+import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
 import { Estado, Tarjeta } from '../../../components/atoms/Tarjeta'
 import { Boton } from '../../../components/atoms/Boton'
@@ -54,8 +55,8 @@ export default function PaginaRecuerdos() {
 
   const carga = useCarga(async () => {
     const config = await api<ConfigAdmin>('/api/v1/admin/config')
-    const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=1')
-    const personaId = personas.items[0]?.id
+    const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=50')
+    const personaId = elegirPersona(personas.items)?.id
     if (!personaId) throw new Error('No hay ninguna persona creada.')
     const pagina = await api<PaginaRecuerdos>(
       `/api/v1/admin/personas/${personaId}/recuerdos?limit=50`

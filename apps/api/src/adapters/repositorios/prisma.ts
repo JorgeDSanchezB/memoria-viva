@@ -261,6 +261,19 @@ class FamiliaresPrisma {
   async obtenerPorId(id: string): Promise<Familiar | null> {
     return this.db.familiar.findUnique({ where: { id } })
   }
+
+  async contar(): Promise<number> {
+    return this.db.familiar.count()
+  }
+
+  async actualizarPassword(id: string, passwordHash: string): Promise<boolean> {
+    try {
+      await this.db.familiar.update({ where: { id }, data: { passwordHash } })
+      return true
+    } catch {
+      return false
+    }
+  }
 }
 
 class ConsentimientosPrisma {

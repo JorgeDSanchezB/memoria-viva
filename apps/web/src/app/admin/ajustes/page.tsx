@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import type { ConsentimientoDTO, PersonaDTO } from '@memoria-viva/shared'
 import { api, ApiError, descargarConToken, tokenAdmin } from '../../../lib/api'
 import { useCarga } from '../../../lib/useCarga'
+import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
 import { Estado, Tarjeta } from '../../../components/atoms/Tarjeta'
 import { Boton } from '../../../components/atoms/Boton'
@@ -31,10 +32,31 @@ export default function PaginaAjustes() {
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [enlace, setEnlace] = useState<string | null>(null)
   const [confirmacion, setConfirmacion] = useState('')
+  const [nombreNueva, setNombreNueva] = useState('')
+  const [fechaNueva, setFechaNueva] = useState('')
+
+  const crearPersona = async (evento: React.FormEvent): Promise<void> => {
+    evento.preventDefault()
+    try {
+      await api('/api/v1/admin/personas', {
+        metodo: 'POST',
+        cuerpo: {
+          nombre: nombreNueva,
+          ...(fechaNueva ? { fechaNacimiento: `${fechaNueva}T00:00:00.000Z` } : {})
+        }
+      })
+      setNombreNueva('')
+      setFechaNueva('')
+      setMensaje('Persona creada. Ya puedes elegirla arriba y otorgarle consentimiento.')
+      carga.recargar()
+    } catch (motivo) {
+      setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo crear la persona.')
+    }
+  }
 
   const carga = useCarga(async () => {
-    const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=1')
-    const persona = personas.items[0]
+    const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=50')
+    const persona = elegirPersona(personas.items)
     if (!persona) throw new Error('No hay ninguna persona creada.')
     const [consentimientos, dispositivos] = await Promise.all([
       api<{ items: ConsentimientoDTO[] }>(
@@ -159,6 +181,42 @@ export default function PaginaAjustes() {
                   {mensaje}
                 </p>
               ) : null}
+
+              <Tarjeta>
+                <h2 className="text-[24px] font-bold">Añadir otra persona</h2>
+                <p className="mt-1 text-[17px] text-stone-500">
+                  Cada persona tiene su propia conversación, sus recuerdos y su libro. Cambia
+                  entre ellas con el selector de arriba.
+                </p>
+                <form onSubmit={crearPersona} className="mt-3 space-y-3">
+                  <div>
+                    <label className="block text-[17px] font-semibold" htmlFor="nombre-nueva">
+                      Nombre
+                    </label>
+                    <input
+                      id="nombre-nueva"
+                      value={nombreNueva}
+                      onChange={(e) => setNombreNueva(e.target.value)}
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                      required
+                      minLength={2}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[17px] font-semibold" htmlFor="fecha-nueva">
+                      Fecha de nacimiento (opcional)
+                    </label>
+                    <input
+                      id="fecha-nueva"
+                      type="date"
+                      value={fechaNueva}
+                      onChange={(e) => setFechaNueva(e.target.value)}
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                    />
+                  </div>
+                  <Boton type="submit">Crear persona</Boton>
+                </form>
+              </Tarjeta>
 
               <Tarjeta>
                 <h2 className="text-[24px] font-bold">{carga.datos.persona.nombre}</h2>

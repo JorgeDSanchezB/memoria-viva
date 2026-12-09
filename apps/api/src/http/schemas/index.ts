@@ -12,6 +12,17 @@ export const loginSchema = z.object({
   password: z.string().min(8).max(200)
 })
 
+export const registroSchema = z.object({
+  nombre: z.string().trim().min(2).max(80),
+  email: z.string().email().max(200),
+  password: z.string().min(10).max(200)
+})
+
+export const cambioPasswordSchema = z.object({
+  passwordActual: z.string().min(8).max(200),
+  passwordNueva: z.string().min(10).max(200)
+})
+
 export const alcanceSchema = z.object({
   conversacionIA: z.boolean(),
   audioAlmacenado: z.boolean(),

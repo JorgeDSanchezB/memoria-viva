@@ -94,6 +94,8 @@ export interface RepositorioFamiliares {
   crear(datos: DatosFamiliar): Promise<Familiar>
   obtenerPorEmail(email: string): Promise<Familiar | null>
   obtenerPorId(id: string): Promise<Familiar | null>
+  contar(): Promise<number>
+  actualizarPassword(id: string, passwordHash: string): Promise<boolean>
 }
 
 export interface RepositorioConsentimientos {

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import type { AlertaBienestarDTO, PersonaDTO, SesionDTO, TurnoDTO } from '@memoria-viva/shared'
 import { api, tokenAdmin } from '../../lib/api'
 import { useCarga } from '../../lib/useCarga'
+import { elegirPersona } from '../../lib/persona'
 import { NavAdmin } from '../../components/organisms/NavAdmin'
 import { Tarjeta, Etiqueta, Estado } from '../../components/atoms/Tarjeta'
 
@@ -29,7 +30,10 @@ export default function PaginaAdmin() {
     if (personas.items.length === 0) {
       return { persona: null, resumen: null, alertas: [], personas: [], turnos: [] }
     }
-    const persona = personas.items[0]
+    const persona = elegirPersona(personas.items)
+    if (!persona) {
+      return { persona: null, resumen: null, alertas: [], personas: [], turnos: [] }
+    }
     const [resumen, alertas, sesiones] = await Promise.all([
       api<Resumen>(`/api/v1/admin/personas/${persona.id}/resumen`),
       api<{ items: AlertaBienestarDTO[] }>(

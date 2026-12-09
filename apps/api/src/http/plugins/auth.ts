@@ -24,6 +24,7 @@ export function registrarAuth(app: FastifyInstance, auth: ServicioAuth): void {
   app.addHook('onRequest', async (request, reply) => {
     if (!request.url.startsWith('/api/v1/')) return
     if (request.url.startsWith('/api/v1/auth/login')) return
+    if (request.url.startsWith('/api/v1/auth/registro')) return
     if (request.url.startsWith('/api/v1/salud')) return
     if (request.url.startsWith('/api/v1/ella/')) {
       try {
@@ -37,7 +38,7 @@ export function registrarAuth(app: FastifyInstance, auth: ServicioAuth): void {
       }
       return
     }
-    if (request.url.startsWith('/api/v1/admin/')) {
+    if (request.url.startsWith('/api/v1/admin/') || request.url.startsWith('/api/v1/auth/')) {
       try {
         request.admin = await auth.verificarJwt(bearer(request))
       } catch (error) {
