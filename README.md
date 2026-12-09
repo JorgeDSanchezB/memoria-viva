@@ -123,7 +123,17 @@ El consentimiento es explícito, versionado y revocable. Se registra quién lo o
 2. Pulsa **Borrar todos los datos**.
 3. Se borra el audio, los turnos, las sesiones, los recuerdos, los capítulos, los libros, las alertas, los consentimientos, los dispositivos y la persona. Si el audio no se puede borrar, la operación se detiene y no se borran los datos para no dejar huérfanos.
 
-### 7. Cambiar a DeepSeek real
+### 7. Avisar de las alertas
+
+`ALERTAS_NOTIFICACION` acepta:
+
+- `log` (por defecto): la alerta se escribe en los logs del servidor.
+- `webhook`: además se envía un `POST` JSON a `ALERTAS_WEBHOOK_URL`, con `ALERTAS_WEBHOOK_TOKEN` como `Bearer` si está definido. Sirve para Slack, Discord, un automatizador o la puerta de entrada de un correo.
+- `ninguno`: solo se guarda en el panel.
+
+Si el webhook falla, la alerta queda guardada y visible en el panel; el fallo se registra y la conversación no se interrumpe.
+
+### 8. Cambiar a DeepSeek real
 
 1. Copia `.env.example` a `.env`.
 2. Configura `IA_MODE=real`, `IA_PROVIDER=deepseek`, `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL` y `DEEPSEEK_BASE_URL`.
@@ -133,7 +143,17 @@ El consentimiento es explícito, versionado y revocable. Se registra quién lo o
 
 El audio bruto nunca se envía a DeepSeek. Solo se envía texto transcripto y el contexto mínimo de la conversación, y solo con consentimiento activo. Los atributos marcados como sensibles (`x-sensible`, por ejemplo notas privadas) se excluyen del prompt.
 
-### 8. Copias de seguridad
+### 9. Retención del audio
+
+El audio bruto se borra solo pasados `retencion.audioDias` (365 por defecto), conservando la transcripción. El worker lo ejecuta al arrancar y cada 6 horas. Para lanzarlo a mano:
+
+```bash
+npm run audio:purge -w @memoria-viva-api
+```
+
+Con `retencion.audioDias: 0` la purga queda desactivada.
+
+### 10. Copias de seguridad
 
 - PostgreSQL: usa `pg_dump` del servicio `db`.
 - Audio: copia el volumen `audio-local` o el bucket S3 `memoria-viva-audio`.
