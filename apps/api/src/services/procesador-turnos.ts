@@ -6,7 +6,7 @@ import type { Transcriptor } from '../ports/transcriptor.js'
 import type { AlmacenAudio } from '../ports/almacenamiento-audio.js'
 import type { NotificadorAlertas } from '../ports/notificador-alertas.js'
 import type { ServicioConsentimiento } from './consentimiento.js'
-import type { Turno } from '../domain/types.js'
+import type { AlertaBienestar, Turno } from '../domain/types.js'
 import { DetectorAngustia } from '../domain/detector-angustia.js'
 import { construirPrompt, calcularBackoffMs, ejecutarConReintentos } from '../domain/ia.js'
 import { ErrorIA } from '../domain/errors.js'
@@ -178,16 +178,13 @@ export class ProcesadorTurnos {
    * El aviso nunca bloquea ni rompe el turno: la alerta ya está guardada y el
    * familiar la verá en el panel aunque el canal externo falle.
    */
-  private async avisar(
-    alerta: { id: string; personaId: string; sesionId: string; nivel: string; tipo: string; mensaje: string; createdAt: Date },
-    personaNombre: string
-  ): Promise<void> {
+  private async avisar(alerta: AlertaBienestar, personaNombre: string): Promise<void> {
     try {
       await this.notificador.notificar({
         alertaId: alerta.id,
         personaId: alerta.personaId,
         personaNombre,
-        sesionId: alerta.sesionId,
+        sesionId: alerta.sesionId ?? '',
         nivel: alerta.nivel,
         tipo: alerta.tipo,
         mensaje: alerta.mensaje,
