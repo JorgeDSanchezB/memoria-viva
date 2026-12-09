@@ -44,6 +44,9 @@ export const envSchema = z
 
     JWT_SECRET: z.string().min(16),
     JWT_TTL_HOURS: z.coerce.number().int().positive().default(12),
+    ALERTAS_NOTIFICACION: z.enum(['log', 'webhook', 'ninguno']).default('log'),
+    ALERTAS_WEBHOOK_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
+    ALERTAS_WEBHOOK_TOKEN: opcionalNoVacio,
     ADMIN_DEMO_EMAIL: z.string().email().default('familia@memoriaviva.local'),
     ADMIN_DEMO_PASSWORD: z.string().min(8).default('familiar-demo-2026'),
     DEVICE_DEMO_TOKEN: z.string().min(16).default('demo-dispositivo-madre-2026'),
@@ -104,6 +107,13 @@ export const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ['PIPER_URL'],
         message: 'TTS_MODE=piper exige PIPER_URL.'
+      })
+    }
+    if (env.ALERTAS_NOTIFICACION === 'webhook' && !env.ALERTAS_WEBHOOK_URL) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['ALERTAS_WEBHOOK_URL'],
+        message: 'ALERTAS_NOTIFICACION=webhook exige ALERTAS_WEBHOOK_URL.'
       })
     }
   })

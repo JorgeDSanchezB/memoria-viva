@@ -7,6 +7,7 @@ import type { Transcriptor } from './ports/transcriptor.js'
 import type { AlmacenAudio } from './ports/almacenamiento-audio.js'
 import type { PuertoCola } from './ports/cola.js'
 import type { ExportadorLibro } from './ports/exportador-libro.js'
+import type { NotificadorAlertas } from './ports/notificador-alertas.js'
 import { RepositoriosMemoria } from './adapters/repositorios/memoria.js'
 import { PrismaClientRepositorios } from './adapters/repositorios/prisma.js'
 import { DeepSeekEntrevistador } from './adapters/ia/deepseek.js'
@@ -18,6 +19,12 @@ import { ColaBullMQ } from './adapters/cola/bullmq.js'
 import { ColaMemoria } from './adapters/cola/memoria.js'
 import { ExportadorHtmlLibro } from './adapters/exportador/html.js'
 import { ExportadorPdfLibro } from './adapters/exportador/pdf.js'
+import {
+  NotificadorLog,
+  NotificadorMultiple,
+  NotificadorNulo,
+  NotificadorWebhook
+} from './adapters/notificaciones/alertas.js'
 import { ServicioAuth } from './services/auth.js'
 import { ServicioConsentimiento } from './services/consentimiento.js'
 import { ServicioSesiones } from './services/sesiones.js'
@@ -35,6 +42,7 @@ export interface Contenedor {
   almacen: AlmacenAudio
   cola: PuertoCola
   exportadores: Record<'html' | 'pdf', ExportadorLibro>
+  notificador: NotificadorAlertas
   auth: ServicioAuth
   consentimiento: ServicioConsentimiento
   sesiones: ServicioSesiones
@@ -54,6 +62,7 @@ export interface OpcionesContenedor {
   almacen?: AlmacenAudio
   cola?: PuertoCola
   exportadores?: Record<'html' | 'pdf', ExportadorLibro>
+  notificador?: NotificadorAlertas
 }
 
 /**
@@ -131,13 +140,15 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
 
   const auth = new ServicioAuth(repos, env.JWT_SECRET, env.JWT_TTL_HOURS)
   const consentimiento = new ServicioConsentimiento(repos)
+  const notificador = opciones.notificador ?? construirNotificador(env)
   const procesador = new ProcesadorTurnos(
     repos,
     config,
     entrevistador,
     transcriptor,
     almacen,
-    consentimiento
+    consentimiento,
+    notificador
   )
   const libro = new ServicioLibro(repos, config, exportadores)
   const recuerdos = new ServicioRecuerdos(repos, config)
@@ -166,6 +177,7 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
     almacen,
     cola,
     exportadores,
+    notificador,
     auth,
     consentimiento,
     sesiones,
@@ -187,4 +199,22 @@ export function cargarTodo(envFuente: Record<string, string | undefined> = proce
   const env = cargarEnv(envFuente)
   const config = cargarConfiguracion(env.CONFIG_DIR, env.ESQUEMA_RECUERDOS_PATH)
   return { env, config }
+}
+
+/**
+ * Canal de aviso al familiar. En webhook se mantiene además el log: si el
+ * receptor externo cae, el rastro queda igualmente en los logs del servidor.
+ */
+function construirNotificador(env: Env): NotificadorAlertas {
+  if (env.ALERTAS_NOTIFICACION === 'webhook' && env.ALERTAS_WEBHOOK_URL) {
+    return new NotificadorMultiple([
+      new NotificadorWebhook({
+        url: env.ALERTAS_WEBHOOK_URL,
+        token: env.ALERTAS_WEBHOOK_TOKEN
+      }),
+      new NotificadorLog()
+    ])
+  }
+  if (env.ALERTAS_NOTIFICACION === 'ninguno') return new NotificadorNulo()
+  return new NotificadorLog()
 }

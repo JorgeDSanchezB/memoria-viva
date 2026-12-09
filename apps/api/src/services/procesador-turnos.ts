@@ -4,6 +4,7 @@ import type { Configuracion } from '../config/index.js'
 import type { EntrevistadorIA } from '../ports/entrevistador-ia.js'
 import type { Transcriptor } from '../ports/transcriptor.js'
 import type { AlmacenAudio } from '../ports/almacenamiento-audio.js'
+import type { NotificadorAlertas } from '../ports/notificador-alertas.js'
 import type { ServicioConsentimiento } from './consentimiento.js'
 import type { Turno } from '../domain/types.js'
 import { DetectorAngustia } from '../domain/detector-angustia.js'
@@ -30,7 +31,8 @@ export class ProcesadorTurnos {
     private readonly entrevistador: EntrevistadorIA,
     private readonly transcriptor: Transcriptor,
     private readonly almacen: AlmacenAudio,
-    private readonly consentimiento: ServicioConsentimiento
+    private readonly consentimiento: ServicioConsentimiento,
+    private readonly notificador: NotificadorAlertas
   ) {
     this.detector = new DetectorAngustia(config.alertas)
   }
@@ -145,7 +147,7 @@ export class ProcesadorTurnos {
 
       if (respuesta.cierreSugerido || deteccion.detectada) {
         await this.repos.sesiones.sugerirCierre(sesion.id)
-        await this.repos.alertas.crear({
+        const alerta = await this.repos.alertas.crear({
           id: randomUUID(),
           personaId: persona.id,
           sesionId: sesion.id,
@@ -158,6 +160,7 @@ export class ProcesadorTurnos {
           resueltaEn: null,
           createdAt: new Date()
         })
+        await this.avisar(alerta, persona.nombre)
       }
       return { ok: true, intentos: intentosIa + intentosStt, errorCodigo: null }
     } catch (error) {
@@ -168,6 +171,34 @@ export class ProcesadorTurnos {
             ? error.message.slice(0, 60)
             : 'ia_error'
       return this.fallar(turno, intentosIa || 1, codigo)
+    }
+  }
+
+  /**
+   * El aviso nunca bloquea ni rompe el turno: la alerta ya está guardada y el
+   * familiar la verá en el panel aunque el canal externo falle.
+   */
+  private async avisar(
+    alerta: { id: string; personaId: string; sesionId: string; nivel: string; tipo: string; mensaje: string; createdAt: Date },
+    personaNombre: string
+  ): Promise<void> {
+    try {
+      await this.notificador.notificar({
+        alertaId: alerta.id,
+        personaId: alerta.personaId,
+        personaNombre,
+        sesionId: alerta.sesionId,
+        nivel: alerta.nivel,
+        tipo: alerta.tipo,
+        mensaje: alerta.mensaje,
+        createdAt: alerta.createdAt
+      })
+    } catch (error) {
+      console.error(
+        `[alerta] no se pudo avisar por ${this.notificador.canal}: ${
+          error instanceof Error ? error.message : 'error desconocido'
+        }`
+      )
     }
   }
 
