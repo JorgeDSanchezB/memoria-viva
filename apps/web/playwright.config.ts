@@ -1,4 +1,28 @@
 import { defineConfig } from '@playwright/test'
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+/**
+ * Las pruebas corren en paralelo y cada spec entra al panel, así que superan el
+ * límite de 5 inicios de sesión por minuto pensado para producción. Se usa una
+ * copia de config/ con ese límite holgado: el resto de límites queda igual.
+ */
+function configDePrueba(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'mv-e2e-config-'))
+  cpSync('../../config', dir, { recursive: true })
+  const limites = join(dir, 'limits.yaml')
+  writeFileSync(
+    limites,
+    readFileSync(limites, 'utf8').replace(
+      'rateLimitLoginPerMin: 5',
+      'rateLimitLoginPerMin: 200'
+    )
+  )
+  return dir
+}
+
+const CONFIG_DIR_PRUEBA = configDePrueba()
 
 const apiEnv = {
   ...process.env,
@@ -11,6 +35,7 @@ const apiEnv = {
   QUEUE_MODE: 'memoria',
   AUDIO_STORAGE: 'local',
   AUDIO_LOCAL_DIR: '/tmp/mv-e2e-audio',
+  FOTOS_LOCAL_DIR: '/tmp/mv-e2e-fotos',
   STT_MODE: 'demo',
   TTS_MODE: 'webspeech',
   JWT_SECRET: 'clave-e2e-memoria-viva-1234567890',
@@ -18,7 +43,7 @@ const apiEnv = {
   ADMIN_DEMO_PASSWORD: 'familiar-demo-2026',
   DEVICE_DEMO_TOKEN: 'demo-dispositivo-madre-2026',
   DEMO_SEED_RECUERDOS: '5000',
-  CONFIG_DIR: '../../config'
+  CONFIG_DIR: CONFIG_DIR_PRUEBA
 }
 
 export default defineConfig({

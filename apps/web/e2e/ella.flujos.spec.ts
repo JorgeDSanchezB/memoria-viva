@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { seleccionarPersonaDeDemostracion } from './helpers'
 
 const TOKEN = 'demo-dispositivo-madre-2026'
 
@@ -45,6 +46,12 @@ test('modo acompañado: la madre conversa y el familiar ve el turno en el panel'
   await paginaAdmin.getByLabel('Contraseña').fill('familiar-demo-2026')
   await paginaAdmin.getByRole('button', { name: 'Entrar' }).click()
   await expect(paginaAdmin.getByText('Accesos rápidos')).toBeVisible()
+  const tokenAdmin = await paginaAdmin.evaluate(() =>
+    window.localStorage.getItem('mv_admin_token')
+  )
+  if (!tokenAdmin) throw new Error('El login del panel no dejó token.')
+  // Otras pruebas crean personas; se fija la sembrada para no depender del orden.
+  await seleccionarPersonaDeDemostracion(paginaAdmin, tokenAdmin)
   await paginaAdmin.goto('/admin/recuerdos')
   await expect(paginaAdmin.getByText('50 recuerdos cargados')).toBeVisible({ timeout: 20000 })
   await paginaAdmin.goto('/admin')
