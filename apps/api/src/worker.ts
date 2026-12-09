@@ -40,7 +40,27 @@ async function main(): Promise<void> {
   })
 
   console.log('[memoria-viva] worker escuchando cola BullMQ')
+
+  // Purga de audio: al arrancar y cada 6 horas. Es idempotente, así que dos
+  // réplicas del worker no se pisan.
+  const purgar = async (): Promise<void> => {
+    try {
+      const resultado = await contenedor.retencion.purgarAudio()
+      if (resultado.borrados > 0 || resultado.fallos > 0) {
+        console.log(
+          `[retencion] audio: ${resultado.borrados} borrados, ${resultado.fallos} fallos, ` +
+            `${resultado.revisados} revisados (retención ${resultado.audioDias} días)`
+        )
+      }
+    } catch (error) {
+      console.error('[retencion] la purga de audio falló', error)
+    }
+  }
+  void purgar()
+  const intervaloPurga = setInterval(() => void purgar(), 6 * 3600 * 1000)
+
   const cerrar = async (): Promise<void> => {
+    clearInterval(intervaloPurga)
     await workerTurnos.close()
     await workerLibros.close()
     await conexion.quit()

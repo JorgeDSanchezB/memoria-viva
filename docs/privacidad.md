@@ -64,10 +64,14 @@ navegador y puede implicar al fabricante del navegador; para evitarlo, usa
 
 ## 6. Conservación
 
-- El audio y las transcripciones se conservan hasta que la familia los borra.
-- No hay purga automática todavía. Si el despliegue lo necesita, define una
-  política (por ejemplo, borrar audio a los 12 meses conservando el texto) y
-  prográmala sobre la base de datos y el volumen de audio.
+- El audio bruto se purga automáticamente pasados `retencion.audioDias`
+  (365 por defecto en `config/limits.yaml`). El worker la ejecuta al arrancar y
+  cada 6 horas; también se puede lanzar a mano con `npm run audio:purge`.
+- La transcripción **se conserva** tras la purga: es el valor del producto y no
+  contiene la voz. Si tampoco se quiere conservar, hay que borrar los recuerdos
+  y los turnos.
+- `retencion.audioDias: 0` desactiva la purga. En ese caso la conservación
+  vuelve a depender del borrado manual.
 - **Borrado completo**: en Ajustes, escribe `BORRAR` + el nombre de la persona.
   Se eliminan persona, consentimientos, sesiones, turnos, recuerdos, capítulos,
   libros, alertas, dispositivos, audio y fotos. La operación se detiene si el

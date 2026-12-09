@@ -37,6 +37,7 @@ import { ProcesadorTurnos } from './services/procesador-turnos.js'
 import { ServicioRecuerdos } from './services/recuerdos.js'
 import { ServicioLibro } from './services/libro.js'
 import { ServicioDatos } from './services/datos.js'
+import { ServicioRetencion } from './services/retencion.js'
 
 export interface Contenedor {
   env: Env
@@ -56,6 +57,7 @@ export interface Contenedor {
   recuerdos: ServicioRecuerdos
   libro: ServicioLibro
   datos: ServicioDatos
+  retencion: ServicioRetencion
   cerrar: () => Promise<void>
 }
 
@@ -180,6 +182,7 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
 
   const sesiones = new ServicioSesiones(repos, config, almacen, cola, consentimiento)
   const datos = new ServicioDatos(repos, config, almacen)
+  const retencion = new ServicioRetencion(repos, config, almacen)
 
   return {
     env,
@@ -199,6 +202,7 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
     recuerdos,
     libro,
     datos,
+    retencion,
     cerrar: async () => {
       await cola?.cerrar()
       if (prisma) await prisma.$disconnect()

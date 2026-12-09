@@ -25,6 +25,12 @@ fotos:
     - image/png
     - image/webp
 
+# Retención de datos. La transcripción se conserva; el audio bruto se purga.
+# audioDias: 0 desactiva la purga (se conserva hasta el borrado manual).
+retencion:
+  audioDias: 365
+  lote: 200
+
 paginacion:
   limitPorDefecto: 20
   limitMaximo: 100

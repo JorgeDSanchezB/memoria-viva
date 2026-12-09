@@ -321,6 +321,21 @@ class TurnosMemoria {
   async contarPorSesion(sesionId: string): Promise<number> {
     return [...this.items.values()].filter((t) => t.sesionId === sesionId).length
   }
+
+  async listarConAudioAntesDe(fecha: Date, limite: number): Promise<Turno[]> {
+    return [...this.items.values()]
+      .filter((t) => t.audioRef && t.createdAt < fecha)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .slice(0, limite)
+  }
+
+  async quitarAudio(id: string): Promise<Turno | null> {
+    const actual = this.items.get(id)
+    if (!actual) return null
+    const actualizado: Turno = { ...actual, audioRef: null, audioSha256: null }
+    this.items.set(id, actualizado)
+    return actualizado
+  }
 }
 
 class RecuerdosMemoria {

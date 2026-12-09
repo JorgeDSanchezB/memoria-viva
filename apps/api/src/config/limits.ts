@@ -16,6 +16,10 @@ export const limitesSchema = z.object({
     maxBytes: z.number().int().positive(),
     mimePermitidos: z.array(z.string()).min(1)
   }),
+  retencion: z.object({
+    audioDias: z.number().int().min(0),
+    lote: z.number().int().positive()
+  }),
   paginacion: z.object({
     limitPorDefecto: z.number().int().positive(),
     limitMaximo: z.number().int().positive()

@@ -126,6 +126,10 @@ export interface RepositorioTurnos {
   obtenerPorAudioRef(ref: string): Promise<Turno | null>
   listarPorSesion(sesionId: string, filtro: FiltroPaginacion): Promise<Pagina<Turno>>
   listarHistorial(sesionId: string, limite: number): Promise<Turno[]>
+  /** Turnos con audio guardado anteriores a una fecha, para la purga. */
+  listarConAudioAntesDe(fecha: Date, limite: number): Promise<Turno[]>
+  /** Suelta la referencia al audio sin tocar la transcripción. */
+  quitarAudio(id: string): Promise<Turno | null>
   actualizar(id: string, campos: Partial<Turno>): Promise<Turno | null>
   borrarPorPersona(personaId: string): Promise<void>
   contarPorSesion(sesionId: string): Promise<number>

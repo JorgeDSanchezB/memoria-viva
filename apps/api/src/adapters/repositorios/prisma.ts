@@ -535,6 +535,27 @@ class TurnosPrisma {
     })
   }
 
+  async listarConAudioAntesDe(fecha: Date, limite: number): Promise<Turno[]> {
+    return this.db.turno.findMany({
+      where: { audioRef: { not: null }, createdAt: { lt: fecha } },
+      orderBy: { createdAt: 'asc' },
+      take: limite,
+      select: selectTurno
+    })
+  }
+
+  async quitarAudio(id: string): Promise<Turno | null> {
+    try {
+      return await this.db.turno.update({
+        where: { id },
+        data: { audioRef: null, audioSha256: null },
+        select: selectTurno
+      })
+    } catch {
+      return null
+    }
+  }
+
   async actualizar(id: string, campos: Partial<Turno>): Promise<Turno | null> {
     try {
       return await this.db.turno.update({
