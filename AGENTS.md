@@ -11,7 +11,7 @@ Memoria Viva es una web responsive para que una persona mayor reconstruya su his
 ```bash
 npm install
 npm run build          # shared + api + web
-npm test               # 41 pruebas Vitest de la API
+npm test               # 60 pruebas Vitest de la API
 npm run test:e2e       # 10 pruebas Playwright en tres viewports
 npm run config:validate
 ```
@@ -91,10 +91,13 @@ docs/api                  OpenAPI
 | 4. Inserción extensibles | Completada | `RecuerdoFactory`, validador de esquema, pruebas |
 | 5. Renderizado dinámico | Completada | `renderers.tsx`, lista virtual, pruebas E2E |
 | 6. Código | Completada | build y pruebas ejecutadas |
+| 7. Endurecimiento | Completada | audio multipart, onboarding, alertas externas, fotos, libro narrado, `/health`, OpenAPI y privacidad |
 
 ## Estado de verificación
 
-- `npm test`: 41 pruebas pasadas.
+- `npm test`: 60 pruebas pasadas (16 archivos).
 - `npm run test:e2e`: 10 pruebas pasadas en 390×844, 768×1024 y 1280×800.
 - `npm run build`: shared, API y web compilan.
-- `docker compose up --build`: **no verificado en este entorno** porque Docker no está disponible. El compose y los Dockerfiles están escritos y revisados estáticamente; la verificación se reproduce con los comandos del README.
+- `npm run config:validate`: configuración y entorno válidos.
+- `docker compose up --build`: **no verificado en este entorno** porque Docker no está disponible. El compose y los Dockerfiles están escritos y revisados estáticamente; la verificación se reproduce con los comandos del README. La migración `20261209120000_capitulo_texto` tampoco se ha aplicado contra un PostgreSQL real.
+- Proveedor real: `IA_PROVIDER=tokenharbor` verificado con una llamada de ida y vuelta (modelo `deepseek-v4.1-flash:free`); la cuenta no tiene saldo para modelos de pago.

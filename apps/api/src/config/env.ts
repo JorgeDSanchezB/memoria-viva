@@ -117,6 +117,38 @@ export const envSchema = z
         message: 'ALERTAS_NOTIFICACION=webhook exige ALERTAS_WEBHOOK_URL.'
       })
     }
+    // En producción no se arranca con las credenciales de demostración: son
+    // públicas (están en el README) y abrirían el panel y los dispositivos.
+    if (env.NODE_ENV === 'production') {
+      if (env.ADMIN_DEMO_PASSWORD === 'familiar-demo-2026') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['ADMIN_DEMO_PASSWORD'],
+          message: 'En producción hay que cambiar la contraseña de demostración.'
+        })
+      }
+      if (env.DEVICE_DEMO_TOKEN === 'demo-dispositivo-madre-2026') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['DEVICE_DEMO_TOKEN'],
+          message: 'En producción hay que cambiar el token de dispositivo de demostración.'
+        })
+      }
+      if (env.JWT_SECRET.startsWith('cambia-esto')) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['JWT_SECRET'],
+          message: 'En producción JWT_SECRET no puede ser el valor de ejemplo.'
+        })
+      }
+      if (env.IA_MODE === 'demo') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['IA_MODE'],
+          message: 'En producción la IA no puede estar en modo demo.'
+        })
+      }
+    }
   })
 
 export type Env = z.infer<typeof envSchema>

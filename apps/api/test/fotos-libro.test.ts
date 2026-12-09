@@ -10,6 +10,7 @@ import {
   envDePrueba
 } from './helpers.js'
 import type { RedactorLibro } from '../src/ports/redactor-libro.js'
+import { parsearCapitulo } from '../src/adapters/ia/redactor-libro.js'
 
 // PNG 1x1 válido.
 const PNG = Buffer.from(
@@ -253,5 +254,25 @@ describe('libro narrado', () => {
     } finally {
       await cerrarApp(app, contenedor)
     }
+  })
+})
+
+describe('respuesta del redactor', () => {
+  it('acepta JSON con vallas de markdown y texto alrededor', () => {
+    const capitulo = parsearCapitulo(
+      'Aquí tienes:/n```json\n{"introduccion":"Una infancia de patio.","parrafos":["Primer recuerdo.","Segundo recuerdo."]}\n```'
+    )
+    expect(capitulo.introduccion).toBe('Una infancia de patio.')
+    expect(capitulo.parrafos).toHaveLength(2)
+  })
+
+  it('rechaza una respuesta sin párrafos', () => {
+    expect(() => parsearCapitulo('{"introduccion":"Solo intro","parrafos":[]}')).toThrow(
+      /capítulo inválido/
+    )
+  })
+
+  it('rechaza texto que no es JSON', () => {
+    expect(() => parsearCapitulo('Lo siento, no puedo ayudar con eso.')).toThrow(/JSON/)
   })
 })

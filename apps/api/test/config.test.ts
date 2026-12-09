@@ -81,4 +81,42 @@ describe('configuración validada al arranque', () => {
     )
     expect(() => cargarConfiguracion(dir)).toThrow(/limitMaximo/)
   })
+
+  it('no arranca en producción con credenciales de demostración', () => {
+    const base = {
+      NODE_ENV: 'production',
+      REPO_MODE: 'memoria',
+      QUEUE_MODE: 'memoria',
+      IA_MODE: 'real',
+      IA_PROVIDER: 'tokenharbor',
+      TOKENHARBOR_API_KEY: 'clave-de-prueba',
+      JWT_SECRET: 'un-secreto-largo-y-distinto-de-ejemplo'
+    }
+    expect(() =>
+      cargarEnv({ ...base, ADMIN_DEMO_PASSWORD: 'familiar-demo-2026' })
+    ).toThrow(/contraseña de demostración/)
+    expect(() =>
+      cargarEnv({
+        ...base,
+        ADMIN_DEMO_PASSWORD: 'otra-clave-larga-2026',
+        DEVICE_DEMO_TOKEN: 'demo-dispositivo-madre-2026'
+      })
+    ).toThrow(/token de dispositivo/)
+    expect(() =>
+      cargarEnv({
+        ...base,
+        ADMIN_DEMO_PASSWORD: 'otra-clave-larga-2026',
+        DEVICE_DEMO_TOKEN: 'token-de-dispositivo-propio-2026',
+        IA_MODE: 'demo',
+        IA_PROVIDER: 'fake'
+      })
+    ).toThrow(/modo demo/)
+    expect(() =>
+      cargarEnv({
+        ...base,
+        ADMIN_DEMO_PASSWORD: 'otra-clave-larga-2026',
+        DEVICE_DEMO_TOKEN: 'token-de-dispositivo-propio-2026'
+      })
+    ).not.toThrow()
+  })
 })
