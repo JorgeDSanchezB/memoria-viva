@@ -4,18 +4,21 @@ import type {
   Capitulo,
   Consentimiento,
   Familiar,
+  FiltroAuditoria,
   FiltroPaginacion,
   FiltroRecuerdos,
   Libro,
   Pagina,
   Persona,
   Recuerdo,
+  RegistroAuditoria,
   Repositorios,
   SesionEntrevista,
   TokenDispositivo,
   Turno
 } from '../../ports/repositorios.js'
 import type {
+  DatosAuditoria,
   DatosConsentimiento,
   DatosFamiliar,
   DatosPersona,
@@ -38,6 +41,7 @@ export class PrismaClientRepositorios implements Repositorios {
   readonly libros: LibrosPrisma
   readonly alertas: AlertasPrisma
   readonly dispositivos: DispositivosPrisma
+  readonly auditoria: AuditoriaPrisma
 
   constructor(db: PrismaClient) {
     this.db = db
@@ -51,6 +55,7 @@ export class PrismaClientRepositorios implements Repositorios {
     this.libros = new LibrosPrisma(db)
     this.alertas = new AlertasPrisma(db)
     this.dispositivos = new DispositivosPrisma(db)
+    this.auditoria = new AuditoriaPrisma(db)
   }
 
   async desconectar(): Promise<void> {
@@ -892,6 +897,69 @@ class DispositivosPrisma {
 
   async borrarPorPersona(personaId: string): Promise<void> {
     await this.db.tokenDispositivo.deleteMany({ where: { personaId } })
+  }
+}
+
+const selectAuditoria = {
+  id: true,
+  familiarId: true,
+  familiarEmail: true,
+  accion: true,
+  entidad: true,
+  entidadId: true,
+  personaId: true,
+  detalle: true,
+  ip: true,
+  createdAt: true
+} as const
+
+class AuditoriaPrisma {
+  constructor(private readonly db: PrismaClient) {}
+
+  async crear(datos: DatosAuditoria): Promise<RegistroAuditoria> {
+    const fila = await this.db.registroAuditoria.create({
+      data: {
+        familiarId: datos.familiarId ?? null,
+        familiarEmail: datos.familiarEmail ?? null,
+        accion: datos.accion,
+        entidad: datos.entidad,
+        entidadId: datos.entidadId ?? null,
+        personaId: datos.personaId ?? null,
+        detalle: datos.detalle ? (datos.detalle as Prisma.InputJsonValue) : Prisma.JsonNull,
+        ip: datos.ip ?? null
+      },
+      select: selectAuditoria
+    })
+    return como<RegistroAuditoria>(fila)
+  }
+
+  async listar(filtro: FiltroAuditoria): Promise<Pagina<RegistroAuditoria>> {
+    const filas = await this.db.registroAuditoria.findMany({
+      where: {
+        ...(filtro.personaId ? { personaId: filtro.personaId } : {}),
+        ...(filtro.desde ? { createdAt: { gte: filtro.desde } } : {}),
+        ...whereCursorAuditoria(filtro.cursor)
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: filtro.limit + 1,
+      select: selectAuditoria
+    })
+    return aPagina(filas.map((fila) => como<RegistroAuditoria>(fila)), filtro.limit)
+  }
+
+  async contar(): Promise<number> {
+    return this.db.registroAuditoria.count()
+  }
+}
+
+function whereCursorAuditoria(
+  cursor: string | null | undefined
+): Prisma.RegistroAuditoriaWhereInput {
+  if (!cursor) return {}
+  const c = decodificarCursor(cursor)
+  const fecha = new Date(c.createdAt)
+  return {
+    OR: [{ createdAt: { lt: fecha } }, { createdAt: fecha, id: { lt: c.id } }]
   }
 }
 

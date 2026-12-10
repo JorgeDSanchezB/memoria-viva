@@ -28,6 +28,8 @@ export const envSchema = z
     REDIS_URL: opcionalNoVacio,
     REPO_MODE: z.enum(['prisma', 'memoria']).default('prisma'),
     QUEUE_MODE: z.enum(['bullmq', 'memoria']).default('bullmq'),
+    /** Contadores de abuso: en memoria (un proceso) o compartidos en Redis. */
+    CONTADORES_MODE: z.enum(['memoria', 'redis']).default('memoria'),
 
     AUDIO_STORAGE: z.enum(['local', 's3']).default('local'),
     AUDIO_LOCAL_DIR: z.string().min(1).default('./tmp/audio'),
@@ -87,6 +89,13 @@ export const envSchema = z
         code: z.ZodIssueCode.custom,
         path: ['REDIS_URL'],
         message: 'QUEUE_MODE=bullmq exige REDIS_URL.'
+      })
+    }
+    if (env.CONTADORES_MODE === 'redis' && !env.REDIS_URL) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['REDIS_URL'],
+        message: 'CONTADORES_MODE=redis exige REDIS_URL.'
       })
     }
     if (env.AUDIO_STORAGE === 's3' && (!env.S3_ENDPOINT || !env.S3_ACCESS_KEY || !env.S3_SECRET_KEY)) {

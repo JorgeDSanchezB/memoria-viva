@@ -175,6 +175,14 @@ completo está en `docs/amenazas.md`.
   `seguridad.origenesPermitidos`.
 - Las páginas se renderizan por petición para que cada script lleve el nonce de
   la CSP. Es intencionado y está explicado en el ADR 014.
+- Los enlaces de dispositivo (`/ella?t=…`) caducan a los
+  `seguridad.enlaceDispositivoDias` días (365 por defecto; `0` los deja sin
+  caducidad). La fecha se ve en Ajustes.
+- Ajustes muestra el **registro de actividad**: quién exportó, borró o cambió
+  qué y cuándo. Se guarda también cuando se borra la persona.
+- Con una sola instancia de API los contadores de límites y bloqueo viven en
+  memoria. Con varias, pon `CONTADORES_MODE=redis` y `REDIS_URL` para que todas
+  cuenten lo mismo (ver ADR 016).
 
 ## Solución de problemas
 

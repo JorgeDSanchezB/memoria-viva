@@ -15,6 +15,7 @@ import { rutasLibro } from './routes/libro.js'
 import { rutasConfig } from './routes/config.js'
 import { rutasAudio } from './routes/audio.js'
 import { rutasFotos } from './routes/fotos.js'
+import { rutasAuditoria } from './routes/auditoria.js'
 
 export async function construirApp(contenedor: Contenedor): Promise<FastifyInstance> {
   const app = Fastify({
@@ -26,7 +27,10 @@ export async function construirApp(contenedor: Contenedor): Promise<FastifyInsta
   await app.register(rateLimit, {
     global: true,
     max: contenedor.config.limites.seguridad.rateLimitGeneralPerMin,
-    timeWindow: '1 minute'
+    timeWindow: '1 minute',
+    // Con varias instancias, los límites se cuentan en el mismo Redis que los
+    // bloqueos de login en vez de por proceso.
+    ...(contenedor.redis ? { redis: contenedor.redis } : {})
   })
   // El audio viaja como multipart binario, no como base64 dentro del JSON:
   // así el límite real de audio (audio.maxBytes) no queda recortado por
@@ -171,6 +175,7 @@ export async function construirApp(contenedor: Contenedor): Promise<FastifyInsta
   await rutasConfig(app, contenedor)
   await rutasAudio(app, contenedor)
   await rutasFotos(app, contenedor)
+  await rutasAuditoria(app, contenedor)
 
   return app
 }

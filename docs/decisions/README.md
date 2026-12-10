@@ -19,3 +19,4 @@ Cada ADR sigue la estructura: problema, decisión, coste, alternativa descartada
 | [013](013-pruebas-sin-docker.md) | Pruebas de integración sin Docker en este entorno |
 | [014](014-blindaje-antiabuso.md) | Blindaje anti-abuso: CSP con nonce, límites por ruta y bloqueo de login |
 | [015](015-jwt-en-localstorage.md) | El JWT del panel sigue en `localStorage`, con CSP y sin puntos de inyección |
+| [016](016-auditoria-caducidad-contadores.md) | Auditoría del panel, caducidad de enlaces y contadores compartidos |

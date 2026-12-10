@@ -48,17 +48,23 @@ Busca lo de siempre: entrar sin credenciales, sacar datos, tumbar el servicio.
 - HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `X-Frame-Options: DENY` y `Permissions-Policy` (micrófono solo en `/ella`).
   *(pruebas: `seguridad.spec.ts`, «el micrófono solo se permite donde se graba»)*
+- Los enlaces de dispositivo caducan (`seguridad.enlaceDispositivoDias`, 365 por
+  defecto) y la fecha se muestra en Ajustes. Copiar la URL del móvil ya no abre
+  la conversación para siempre. *(pruebas: `dispositivo-caducidad.test.ts`)*
+- Los contadores de límites y de bloqueo pueden compartirse entre instancias con
+  `CONTADORES_MODE=redis`: todas suman en el mismo sitio, no una por proceso.
+  *(prueba: `contadores-redis.test.ts`, con un doble del cliente; ver ADR 016)*
 
 **Lo que queda abierto**
 
 - No hay defensa de red: sin proxy inverso, sin WAF y sin límite de conexiones,
   un ataque volumétrico tumba el servicio. Eso se resuelve delante, no aquí.
-- Los contadores de límite y de bloqueo viven en memoria del proceso: reiniciar
-  la API los borra y no se comparten entre instancias. Con un solo contenedor
-  basta; con varios hace falta Redis.
-- Los enlaces de dispositivo no caducan solos (`expiresAt: null`): si alguien
-  copia la URL del móvil, la conserva hasta que la familia lo revoque. Conviene
-  añadir caducidad y mostrarla en Ajustes.
+- Los contadores siguen en memoria por defecto, que basta con un solo
+  contenedor. Si la API se escala sin poner `CONTADORES_MODE=redis`, cada
+  instancia cuenta por su cuenta y el umbral se multiplica por el número de
+  instancias.
+- La ruta a Redis está probada con un doble del cliente, no contra un servidor
+  Redis real en este entorno (igual que la cola BullMQ).
 - El registro inicial está abierto hasta que existe la primera familia. Con la
   API expuesta a internet antes del primer arranque, cualquiera puede reclamar
   la cuenta. Hay que registrar a la familia antes de publicar el servicio.
@@ -98,11 +104,13 @@ historia, borra recuerdos por enfado, comparte el enlace con quien no debe.
   por eso conviene limitarla a quien administra.
 - Las fotos y el audio no se pueden listar desde fuera: hace falta conocer la
   referencia o pasar por el panel.
+- Queda registro de auditoría de cada acción sensible (exportar, borrar, editar,
+  otorgar o revocar, crear o revocar un enlace, cambiar la contraseña), con la
+  cuenta familiar, la fecha, la IP y la persona afectada. El rastro sobrevive al
+  borrado de la persona. *(prueba: `auditoria.test.ts`)*
 
 **Lo que queda abierto**
 
-- No hay registro de auditoría: no se guarda qué familiar exportó, borró o
-  cambió qué, ni cuándo. Es la carencia más importante para el mal uso interno.
 - Solo hay dos roles (`admin` y `editor`) y ningún permiso por persona: quien
   entra al panel ve a todas las personas acompañadas.
 
@@ -119,6 +127,8 @@ en voz alta, dejar la sesión abierta en un móvil compartido).
   guardada sin permiso explícito.
 - El token del panel caduca (`JWT_TTL_HOURS`, 12 por defecto) y se puede cambiar
   la contraseña desde el panel.
+- El enlace del móvil caduca solo y se revoca desde Ajustes; el panel muestra la
+  fecha de caducidad de cada enlace.
 - `docs/privacidad.md` deja por escrito qué se guarda y qué se envía.
 
 **Lo que queda abierto**
@@ -141,17 +151,19 @@ en voz alta, dejar la sesión abierta en un móvil compartido).
 ## Cómo se comprueba
 
 ```bash
-npm test                    # 78 pruebas, incluidas las de blindaje
-npm run test:e2e            # 22 ejecuciones, incluidas CSP y service worker
+npm test                    # 88 pruebas, incluidas las de blindaje y auditoría
+npm run test:e2e            # 22 ejecuciones, incluidas CSP, ajustes y service worker
 npm run config:validate     # límites y cabeceras válidos
 ```
 
 Lo que **no** está verificado en este entorno: `docker compose up --build`, la
-migración contra PostgreSQL real y cualquier prueba con el proveedor de IA de
-pago. Ver `docs/informe-arbitro.md` y el traspaso de `AGENTS.md`.
+migración contra PostgreSQL real, un servidor Redis real y cualquier prueba con
+el proveedor de IA de pago. Ver `docs/informe-arbitro.md` y el traspaso de
+`AGENTS.md`.
 
 ## Revisión
 
 Este documento hay que revisarlo cuando cambie cualquiera de estos puntos: cómo
 se autentica la familia, dónde se guarda el audio, qué se envía a la IA, o si el
-servicio deja de ser un único proceso. Última revisión: 2026-12-09 (fase 8.3).
+servicio deja de ser un único proceso. Última revisión: 2026-12-10 (auditoría,
+caducidad de enlaces y contadores compartidos).

@@ -93,6 +93,10 @@ seguridad:
   # hosts distintos y no llega x-forwarded-host.
   origenesPermitidos: []
 
+  # Caducidad de los enlaces de dispositivo (?t=). Pasado ese plazo el enlace
+  # deja de abrir la conversación aunque nadie lo haya revocado. 0 = no caduca.
+  enlaceDispositivoDias: 365
+
   cabeceras:
     hstsMaxAgeSegundos: 15552000
     referrerPolicy: no-referrer

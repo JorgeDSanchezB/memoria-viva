@@ -9,6 +9,7 @@ import type {
   Pagina,
   Persona,
   Recuerdo,
+  RegistroAuditoria,
   SesionEntrevista,
   TokenDispositivo,
   Turno
@@ -24,6 +25,7 @@ export type {
   Pagina,
   Persona,
   Recuerdo,
+  RegistroAuditoria,
   SesionEntrevista,
   TokenDispositivo,
   Turno
@@ -79,6 +81,22 @@ export interface DatosToken {
   tokenHash: string
   nombre: string
   expiresAt: Date | null
+}
+
+export interface DatosAuditoria {
+  familiarId?: string | null
+  familiarEmail?: string | null
+  accion: string
+  entidad: string
+  entidadId?: string | null
+  personaId?: string | null
+  detalle?: Record<string, unknown> | null
+  ip?: string | null
+}
+
+export interface FiltroAuditoria extends FiltroPaginacion {
+  personaId?: string | null
+  desde?: Date | null
 }
 
 export interface RepositorioPersonas {
@@ -180,6 +198,12 @@ export interface RepositorioDispositivos {
   borrarPorPersona(personaId: string): Promise<void>
 }
 
+export interface RepositorioAuditoria {
+  crear(datos: DatosAuditoria): Promise<RegistroAuditoria>
+  listar(filtro: FiltroAuditoria): Promise<Pagina<RegistroAuditoria>>
+  contar(): Promise<number>
+}
+
 export interface Repositorios {
   personas: RepositorioPersonas
   familiares: RepositorioFamiliares
@@ -191,4 +215,5 @@ export interface Repositorios {
   libros: RepositorioLibros
   alertas: RepositorioAlertas
   dispositivos: RepositorioDispositivos
+  auditoria: RepositorioAuditoria
 }

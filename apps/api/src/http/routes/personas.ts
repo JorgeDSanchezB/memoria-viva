@@ -33,13 +33,17 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
   })
 
   app.post('/api/v1/admin/personas', async (request, reply) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const datos = personaCrearSchema.parse(request.body)
     const persona = await c.repos.personas.crear({
       nombre: datos.nombre,
       fechaNacimiento: datos.fechaNacimiento ? new Date(datos.fechaNacimiento) : null,
       biografia: datos.biografia ?? null
     })
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      { accion: 'persona.crear', entidad: 'persona', entidadId: persona.id, personaId: persona.id }
+    )
     return reply.code(201).send(personaDTO(persona))
   })
 
@@ -53,7 +57,7 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
   })
 
   app.patch('/api/v1/admin/personas/:id', async (request) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const { id } = request.params as { id: string }
     const datos = personaActualizarSchema.parse(request.body)
     const persona = await c.repos.personas.actualizar(id, {
@@ -64,14 +68,38 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
       ...(datos.biografia !== undefined ? { biografia: datos.biografia } : {})
     })
     if (!persona) throw new ErrorNoEncontrado('La persona no existe.')
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      {
+        accion: 'persona.actualizar',
+        entidad: 'persona',
+        entidadId: id,
+        personaId: id,
+        detalle: { campos: Object.keys(datos) }
+      }
+    )
     return personaDTO(persona)
   })
 
   app.delete('/api/v1/admin/personas/:id', async (request) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const { id } = request.params as { id: string }
     const datos = borrarPersonaSchema.parse(request.body)
+    const persona = await c.repos.personas.obtenerPorId(id)
+    if (!persona) throw new ErrorNoEncontrado('La persona no existe.')
     await c.datos.borrarTodo(id, datos.confirmacion)
+    // El registro se escribe después y guarda el nombre: la persona ya no
+    // existe, así que el nombre es la única forma de saber a quién se borró.
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      {
+        accion: 'persona.borrar',
+        entidad: 'persona',
+        entidadId: id,
+        personaId: id,
+        detalle: { nombre: persona.nombre }
+      }
+    )
     return { borrado: true }
   })
 
@@ -96,6 +124,16 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
     const datos = consentimientoSchema.parse(request.body)
     const creado = await c.consentimiento.otorgar(id, datos.alcance, admin.familiarId)
     const completo = await c.repos.consentimientos.obtenerPorId(creado.id)
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      {
+        accion: 'consentimiento.otorgar',
+        entidad: 'consentimiento',
+        entidadId: creado.id,
+        personaId: id,
+        detalle: { alcance: datos.alcance }
+      }
+    )
     return reply.code(201).send(consentimientoDTO(completo!))
   })
 
@@ -106,6 +144,15 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
     await c.consentimiento.revocar(id, datos.motivo ?? null, admin.familiarId)
     const actual = await c.repos.consentimientos.obtenerPorId(id)
     if (!actual) throw new ErrorNoEncontrado('El consentimiento no existe.')
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      {
+        accion: 'consentimiento.revocar',
+        entidad: 'consentimiento',
+        entidadId: id,
+        personaId: actual.personaId
+      }
+    )
     return consentimientoDTO(actual)
   })
 
@@ -139,10 +186,19 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
   })
 
   app.post('/api/v1/admin/alertas/:id/resolver', async (request) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const { id } = request.params as { id: string }
     const alerta = await c.repos.alertas.resolver(id, new Date())
     if (!alerta) throw new ErrorNoEncontrado('La alerta no existe.')
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      {
+        accion: 'alerta.resolver',
+        entidad: 'alerta',
+        entidadId: alerta.id,
+        personaId: alerta.personaId
+      }
+    )
     return alertaDTO(alerta)
   })
 
@@ -156,18 +212,42 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
   })
 
   app.post('/api/v1/admin/personas/:id/dispositivos', async (request, reply) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const { id } = request.params as { id: string }
     const datos = dispositivoCrearSchema.parse(request.body)
     const creado = await c.auth.crearDispositivo(id, datos.nombre)
-    return reply.code(201).send({ token: creado.token })
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      {
+        accion: 'dispositivo.crear',
+        entidad: 'dispositivo',
+        personaId: id,
+        detalle: {
+          nombre: datos.nombre,
+          expiresAt: creado.expiresAt?.toISOString() ?? null
+        }
+      }
+    )
+    return reply.code(201).send({
+      token: creado.token,
+      expiresAt: creado.expiresAt?.toISOString() ?? null
+    })
   })
 
   app.delete('/api/v1/admin/dispositivos/:id', async (request) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const { id } = request.params as { id: string }
     const revocado = await c.repos.dispositivos.revocar(id, new Date())
     if (!revocado) throw new ErrorNoEncontrado('El dispositivo no existe.')
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      {
+        accion: 'dispositivo.revocar',
+        entidad: 'dispositivo',
+        entidadId: id,
+        personaId: revocado.personaId
+      }
+    )
     return dispositivoDTO(revocado)
   })
 
@@ -187,10 +267,20 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
   })
 
   app.post('/api/v1/admin/personas/:id/recuerdos', async (request, reply) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const { id } = request.params as { id: string }
     const datos = recuerdoCrearSchema.parse(request.body)
     const resultado = await c.recuerdos.crear(id, datos)
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      {
+        accion: 'recuerdo.crear',
+        entidad: 'recuerdo',
+        entidadId: resultado.recuerdo.id,
+        personaId: id,
+        detalle: { tipo: resultado.recuerdo.tipo, titulo: resultado.recuerdo.titulo }
+      }
+    )
     return reply.code(201).send({
       recuerdo: recuerdoDTO(resultado.recuerdo),
       validacion: resultado.validacion

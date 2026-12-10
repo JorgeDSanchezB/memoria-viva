@@ -1,7 +1,9 @@
 import { PrismaClient } from '@prisma/client'
+import { Redis } from 'ioredis'
 import { cargarEnv, type Env } from './config/env.js'
 import { cargarConfiguracion, type Configuracion } from './config/index.js'
 import type { Repositorios } from './ports/repositorios.js'
+import type { AlmacenContadores } from './ports/contadores.js'
 import type { EntrevistadorIA } from './ports/entrevistador-ia.js'
 import type { Transcriptor } from './ports/transcriptor.js'
 import type { AlmacenAudio } from './ports/almacenamiento-audio.js'
@@ -39,6 +41,9 @@ import { ServicioLibro } from './services/libro.js'
 import { ServicioDatos } from './services/datos.js'
 import { ServicioRetencion } from './services/retencion.js'
 import { ServicioBloqueoLogin } from './services/bloqueo-login.js'
+import { ServicioAuditoria } from './services/auditoria.js'
+import { ContadoresMemoria } from './adapters/contadores/memoria.js'
+import { ContadoresRedis } from './adapters/contadores/redis.js'
 
 export interface Contenedor {
   env: Env
@@ -60,6 +65,10 @@ export interface Contenedor {
   datos: ServicioDatos
   retencion: ServicioRetencion
   bloqueoLogin: ServicioBloqueoLogin
+  auditoria: ServicioAuditoria
+  contadores: AlmacenContadores
+  /** Cliente Redis cuando los contadores son compartidos; null en un solo proceso. */
+  redis: Redis | null
   cerrar: () => Promise<void>
 }
 
@@ -152,7 +161,12 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
       pdf: new ExportadorPdfLibro()
     }
 
-  const auth = new ServicioAuth(repos, env.JWT_SECRET, env.JWT_TTL_HOURS)
+  const auth = new ServicioAuth(
+    repos,
+    env.JWT_SECRET,
+    env.JWT_TTL_HOURS,
+    config.limites.seguridad.enlaceDispositivoDias
+  )
   const consentimiento = new ServicioConsentimiento(repos)
   const notificador = opciones.notificador ?? construirNotificador(env)
   const procesador = new ProcesadorTurnos(
@@ -185,11 +199,35 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
   const sesiones = new ServicioSesiones(repos, config, almacen, cola, consentimiento)
   const datos = new ServicioDatos(repos, config, almacen)
   const retencion = new ServicioRetencion(repos, config, almacen)
-  const bloqueoLogin = new ServicioBloqueoLogin({
-    intentosFallidos: config.limites.seguridad.loginIntentosFallidos,
-    bloqueoMs: config.limites.seguridad.loginBloqueoMs,
-    ventanaMs: config.limites.seguridad.loginVentanaMs
-  })
+  const auditoria = new ServicioAuditoria(repos)
+
+  // Contadores de abuso: memoria con un solo proceso, Redis con varias
+  // instancias (los límites por minuto usan el mismo cliente).
+  let redis: Redis | null = null
+  if (env.CONTADORES_MODE === 'redis' && env.REDIS_URL) {
+    redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 })
+    redis.on('error', (error) => {
+      console.error('[redis] error de conexión:', error instanceof Error ? error.message : error)
+    })
+  }
+  const contadores: AlmacenContadores = redis
+    ? new ContadoresRedis(redis)
+    : new ContadoresMemoria()
+
+  const bloqueoLogin = new ServicioBloqueoLogin(
+    {
+      intentosFallidos: config.limites.seguridad.loginIntentosFallidos,
+      bloqueoMs: config.limites.seguridad.loginBloqueoMs,
+      ventanaMs: config.limites.seguridad.loginVentanaMs
+    },
+    contadores,
+    (error) => {
+      console.error(
+        '[bloqueo-login] no se pudo consultar el almacén de contadores:',
+        error instanceof Error ? error.message : error
+      )
+    }
+  )
 
   return {
     env,
@@ -211,8 +249,12 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
     datos,
     retencion,
     bloqueoLogin,
+    auditoria,
+    contadores,
+    redis,
     cerrar: async () => {
       await cola?.cerrar()
+      if (redis) await redis.quit()
       if (prisma) await prisma.$disconnect()
     }
   }

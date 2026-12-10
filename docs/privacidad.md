@@ -80,13 +80,16 @@ navegador y puede implicar al fabricante del navegador; para evitarlo, usa
 ## 7. Seguridad
 
 - Contraseñas con scrypt y salt aleatorio; nunca en claro.
-- Tokens de dispositivo aleatorios de 32 bytes, guardados solo como hash, y
-  revocables.
+- Tokens de dispositivo aleatorios de 32 bytes, guardados solo como hash,
+  revocables y con caducidad (`seguridad.enlaceDispositivoDias`, 365 días).
 - Fotos servidas con autorización; nunca con URL pública adivinable.
+- El panel guarda un registro de auditoría de las acciones sensibles (exportar,
+  borrar, cambiar el consentimiento o los enlaces) con la cuenta y la fecha; no
+  guarda el contenido de los recuerdos.
 - El arranque en `NODE_ENV=production` se niega si siguen las credenciales de
   demostración o si la IA está en modo demo.
-- Pendiente antes de producción: HTTPS obligatorio, backups cifrados,
-  rotación de secretos y registro de accesos.
+- Pendiente antes de producción: HTTPS obligatorio, backups cifrados y
+  rotación de secretos.
 
 ## 8. Derechos de la persona
 

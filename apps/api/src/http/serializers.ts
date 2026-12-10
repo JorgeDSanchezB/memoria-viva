@@ -5,6 +5,7 @@ import type {
   Libro,
   Persona,
   Recuerdo,
+  RegistroAuditoria,
   SesionEntrevista,
   TokenDispositivo,
   Turno
@@ -128,6 +129,21 @@ export function dispositivoDTO(d: TokenDispositivo) {
     nombre: d.nombre,
     ultimoUsoEn: aISO(d.ultimoUsoEn),
     revocadoEn: aISO(d.revocadoEn),
+    expiresAt: aISO(d.expiresAt),
     createdAt: d.createdAt.toISOString()
+  }
+}
+
+export function auditoriaDTO(r: RegistroAuditoria) {
+  return {
+    id: r.id,
+    familiarEmail: r.familiarEmail,
+    accion: r.accion,
+    entidad: r.entidad,
+    entidadId: r.entidadId,
+    personaId: r.personaId,
+    detalle: r.detalle,
+    ip: r.ip,
+    createdAt: r.createdAt.toISOString()
   }
 }

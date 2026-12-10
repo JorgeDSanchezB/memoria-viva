@@ -31,7 +31,7 @@ export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): P
       // Bloqueo progresivo: además del límite por minuto, se cierra la puerta
       // un rato tras varios fallos seguidos de la misma cuenta o de la misma IP.
       for (const clave of [cuenta, ip]) {
-        const estado = contenedor.bloqueoLogin.estado(clave)
+        const estado = await contenedor.bloqueoLogin.estado(clave)
         if (estado.bloqueado) {
           reply.header('retry-after', String(estado.reintentarEnSegundos))
           throw new ErrorDemasiadasPeticiones(
@@ -46,14 +46,14 @@ export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): P
         resultado = await contenedor.auth.login(datos.email, datos.password)
       } catch (error) {
         if (error instanceof ErrorAutenticacion) {
-          contenedor.bloqueoLogin.registrarFallo(cuenta)
-          contenedor.bloqueoLogin.registrarFallo(ip)
+          await contenedor.bloqueoLogin.registrarFallo(cuenta)
+          await contenedor.bloqueoLogin.registrarFallo(ip)
         }
         throw error
       }
       // Un acceso correcto limpia la cuenta; el contador de la IP sigue su
       // ventana, que es lo que frena a quien prueba muchas cuentas.
-      contenedor.bloqueoLogin.limpiar(cuenta)
+      await contenedor.bloqueoLogin.limpiar(cuenta)
       return {
         token: resultado.token,
         familiar: resultado.familiar,
@@ -97,6 +97,10 @@ export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): P
     const admin = exigirAdmin(request)
     const datos = cambioPasswordSchema.parse(request.body)
     await contenedor.auth.cambiarPassword(admin.familiarId, datos.passwordActual, datos.passwordNueva)
+    await contenedor.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      { accion: 'password.cambiar', entidad: 'familiar', entidadId: admin.familiarId }
+    )
     return { actualizado: true }
   })
 }

@@ -122,6 +122,22 @@ export interface TokenDispositivo extends IEntity {
   expiresAt: Date | null
 }
 
+/**
+ * Una acción sensible de la familia, guardada para poder responder después
+ * «quién exportó, borró o cambió esto y cuándo». No tiene relación con
+ * `Persona` a propósito: el registro sobrevive al borrado de la persona.
+ */
+export interface RegistroAuditoria extends IEntity {
+  familiarId: string | null
+  familiarEmail: string | null
+  accion: string
+  entidad: string
+  entidadId: string | null
+  personaId: string | null
+  detalle: Record<string, unknown> | null
+  ip: string | null
+}
+
 export interface Pagina<T> {
   items: T[]
   siguienteCursor: string | null

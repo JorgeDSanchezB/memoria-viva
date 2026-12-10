@@ -55,7 +55,9 @@ export class ServicioAuth {
   constructor(
     private readonly repos: Repositorios,
     private readonly secret: string,
-    private readonly ttlHoras: number
+    private readonly ttlHoras: number,
+    /** Días que vale un enlace de dispositivo. 0 = sin caducidad. */
+    private readonly validezEnlaceDias = 365
   ) {}
 
   async login(email: string, password: string): Promise<{ token: string; familiar: SesionAdmin }> {
@@ -176,15 +178,22 @@ export class ServicioAuth {
     }
   }
 
-  async crearDispositivo(personaId: string, nombre: string): Promise<{ token: string }> {
+  async crearDispositivo(
+    personaId: string,
+    nombre: string
+  ): Promise<{ token: string; expiresAt: Date | null }> {
     const token = randomBytes(32).toString('base64url')
+    const expiresAt =
+      this.validezEnlaceDias > 0
+        ? new Date(Date.now() + this.validezEnlaceDias * 24 * 3600 * 1000)
+        : null
     await this.repos.dispositivos.crear({
       personaId,
       tokenHash: hashToken(token),
       nombre,
-      expiresAt: null
+      expiresAt
     })
-    return { token }
+    return { token, expiresAt }
   }
 
   async autenticarDispositivo(token: string): Promise<SesionDispositivo> {

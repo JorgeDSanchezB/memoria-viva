@@ -21,6 +21,9 @@ test('Ajustes: consentimiento, enlace, exportación y borrado completo', async (
   await page.getByRole('button', { name: 'Crear enlace' }).click()
   await expect(page.getByText(/\/ella\?t=/)).toBeVisible({ timeout: 20000 })
   await expect(page.getByText('Móvil de la usuaria · activo')).toBeVisible()
+  // La ficha del enlace muestra su caducidad (el aviso de arriba también la
+  // nombra, así que se ancla al principio del texto para no caer en los dos).
+  await expect(page.getByText(/^Caduca el \d{2}\/\d{2}\/\d{4}$/)).toBeVisible()
 
   // Revocar consentimiento
   await page.getByRole('button', { name: 'Revocar', exact: true }).first().click()
@@ -34,6 +37,10 @@ test('Ajustes: consentimiento, enlace, exportación y borrado completo', async (
   await page.getByRole('button', { name: 'Exportar todo (JSON)' }).click()
   const archivo = await descarga
   expect(archivo.suggestedFilename()).toMatch(/\.json$/)
+  // La actividad del panel se refresca sin recargar: queda constancia visible.
+  await expect(page.getByText('Exportó todos los datos').first()).toBeVisible({
+    timeout: 20000
+  })
 
   // Borrado completo: primero la confirmación incorrecta no habilita el botón
   const botonBorrar = page.getByRole('button', { name: 'Borrar todos los datos' })

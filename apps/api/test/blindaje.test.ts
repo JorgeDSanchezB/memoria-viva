@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { CONFIG_DIR, crearAppDePrueba, cerrarApp, drenarCola, loginAdmin } from './helpers.js'
 import { cargarConfiguracion } from '../src/config/index.js'
 import { ServicioBloqueoLogin } from '../src/services/bloqueo-login.js'
+import { ContadoresMemoria } from '../src/adapters/contadores/memoria.js'
 import { topeDeRuta } from '../src/http/plugins/seguridad.js'
 import type { Configuracion } from '../src/config/index.js'
 
@@ -129,25 +130,27 @@ describe('bloqueo progresivo de inicio de sesión', () => {
     }
   })
 
-  it('la ventana caduca y el cero desactiva el bloqueo', () => {
-    const servicio = new ServicioBloqueoLogin({
-      intentosFallidos: 2,
-      bloqueoMs: 1000,
-      ventanaMs: 5000
-    })
-    servicio.registrarFallo('cuenta:a', 1000)
-    servicio.registrarFallo('cuenta:a', 1100)
-    expect(servicio.estado('cuenta:a', 1200).bloqueado).toBe(true)
-    expect(servicio.estado('cuenta:a', 5000).bloqueado).toBe(false)
+  it('la ventana caduca y el cero desactiva el bloqueo', async () => {
+    let ahora = 1000
+    const servicio = new ServicioBloqueoLogin(
+      { intentosFallidos: 2, bloqueoMs: 1000, ventanaMs: 5000 },
+      new ContadoresMemoria(() => ahora)
+    )
+    await servicio.registrarFallo('cuenta:a')
+    ahora = 1100
+    await servicio.registrarFallo('cuenta:a')
+    ahora = 1200
+    expect((await servicio.estado('cuenta:a')).bloqueado).toBe(true)
+    ahora = 5000
+    expect((await servicio.estado('cuenta:a')).bloqueado).toBe(false)
 
-    const apagado = new ServicioBloqueoLogin({
-      intentosFallidos: 0,
-      bloqueoMs: 0,
-      ventanaMs: 5000
-    })
-    apagado.registrarFallo('cuenta:a', 1000)
-    apagado.registrarFallo('cuenta:a', 1001)
-    expect(apagado.estado('cuenta:a', 1002).bloqueado).toBe(false)
+    const apagado = new ServicioBloqueoLogin(
+      { intentosFallidos: 0, bloqueoMs: 0, ventanaMs: 5000 },
+      new ContadoresMemoria(() => ahora)
+    )
+    await apagado.registrarFallo('cuenta:a')
+    await apagado.registrarFallo('cuenta:a')
+    expect((await apagado.estado('cuenta:a')).bloqueado).toBe(false)
   })
 })
 

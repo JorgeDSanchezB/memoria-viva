@@ -70,6 +70,7 @@ export const limitesSchema = z.object({
     loginIntentosFallidos: z.number().int().min(0),
     loginBloqueoMs: z.number().int().min(0),
     loginVentanaMs: z.number().int().min(0),
+    enlaceDispositivoDias: z.number().int().min(0),
     origenesPermitidos: z.array(z.string().url()),
     cabeceras: z.object({
       hstsMaxAgeSegundos: z.number().int().min(0),

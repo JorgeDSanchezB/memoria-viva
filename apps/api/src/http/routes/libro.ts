@@ -3,13 +3,19 @@ import type { Contenedor } from '../../container.js'
 import { formatoExportacionSchema } from '../schemas/index.js'
 import { exigirAdmin } from '../plugins/auth.js'
 import { capituloDTO, libroDTO } from '../serializers.js'
+import { ErrorNoEncontrado } from '../../domain/errors.js'
 
 export async function rutasLibro(app: FastifyInstance, c: Contenedor): Promise<void> {
   app.post('/api/v1/admin/personas/:id/libro/generar', async (request, reply) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const { id } = request.params as { id: string }
-    await c.repos.personas.obtenerPorId(id)
+    const persona = await c.repos.personas.obtenerPorId(id)
+    if (!persona) throw new ErrorNoEncontrado('La persona no existe.')
     await c.cola.encolarGenerarLibro({ personaId: id, libroId: '', intento: 1 })
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      { accion: 'libro.generar', entidad: 'libro', personaId: id }
+    )
     return reply.code(202).send({ encolado: true })
   })
 
@@ -26,11 +32,15 @@ export async function rutasLibro(app: FastifyInstance, c: Contenedor): Promise<v
   })
 
   app.get('/api/v1/admin/personas/:id/libro/exportacion', async (request, reply) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const { id } = request.params as { id: string }
     const query = request.query as { formato?: string }
     const formato = formatoExportacionSchema.parse(query.formato ?? 'html')
     const resultado = await c.libro.exportar(id, formato)
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      { accion: 'libro.exportar', entidad: 'libro', personaId: id, detalle: { formato } }
+    )
     return reply
       .code(200)
       .header('content-type', resultado.mimeType)
@@ -39,8 +49,13 @@ export async function rutasLibro(app: FastifyInstance, c: Contenedor): Promise<v
   })
 
   app.get('/api/v1/admin/personas/:id/exportacion', async (request) => {
-    exigirAdmin(request)
+    const admin = exigirAdmin(request)
     const { id } = request.params as { id: string }
-    return c.datos.exportarTodo(id)
+    const exportado = await c.datos.exportarTodo(id)
+    await c.auditoria.registrar(
+      { familiar: admin, ip: request.ip, log: request.log },
+      { accion: 'datos.exportar', entidad: 'persona', entidadId: id, personaId: id }
+    )
+    return exportado
   })
 }

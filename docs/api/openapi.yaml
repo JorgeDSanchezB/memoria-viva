@@ -18,6 +18,11 @@ info:
     con el tope de la ruta y se responde `413` si lo supera. Además del límite
     por minuto, el inicio de sesión se bloquea un rato tras varios fallos
     seguidos de la misma cuenta o de la misma IP (`429` con `Retry-After`).
+
+    Trazabilidad. Las acciones sensibles del panel (exportar, borrar, editar,
+    consentimiento, enlaces, contraseña) quedan en `GET /api/v1/admin/auditoria`
+    con la cuenta familiar, la fecha y la persona afectada. Los enlaces de
+    dispositivo caducan (`seguridad.enlaceDispositivoDias`, 365 por defecto).
   contact:
     name: Familia Memoria Viva
 servers:
@@ -604,6 +609,12 @@ paths:
                         id: { type: string, format: uuid }
                         nombre: { type: string }
                         ultimoUsoEn: { type: string, format: date-time, nullable: true }
+                        revocadoEn: { type: string, format: date-time, nullable: true }
+                        expiresAt:
+                          type: string
+                          format: date-time
+                          nullable: true
+                          description: Cuándo deja de valer el enlace; null si no caduca.
                         createdAt: { type: string, format: date-time }
                   siguienteCursor: { type: string, nullable: true }
         '401': { $ref: '#/components/responses/NoAutenticado' }
@@ -628,13 +639,20 @@ paths:
                 nombre: { type: string }
       responses:
         '201':
-          description: Token crudo del enlace.
+          description: Token crudo del enlace y su caducidad.
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   token: { type: string }
+                  expiresAt:
+                    type: string
+                    format: date-time
+                    nullable: true
+                    description: >-
+                      Caduca al cumplirse `seguridad.enlaceDispositivoDias`;
+                      null si la caducidad está desactivada.
 
   /api/v1/admin/personas/{id}/libro/generar:
     post:
@@ -695,6 +713,56 @@ paths:
           content:
             application/json:
               schema: { type: object }
+
+  /api/v1/admin/auditoria:
+    get:
+      tags: [Admin]
+      summary: Registro de actividad del panel, de lo más reciente a lo más antiguo.
+      description: >-
+        Guarda quién exportó, borró o cambió qué y cuándo. El rastro sobrevive
+        al borrado de la persona; en ese caso `personaId` ya no resuelve y el
+        nombre queda en `detalle`.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - name: personaId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: desde
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Página de registros.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        familiarEmail: { type: string, nullable: true }
+                        accion:
+                          type: string
+                          description: >-
+                            Identificador estable, por ejemplo `datos.exportar`,
+                            `persona.borrar` o `consentimiento.revocar`.
+                        entidad: { type: string }
+                        entidadId: { type: string, nullable: true }
+                        personaId: { type: string, format: uuid, nullable: true }
+                        detalle: { type: object, nullable: true }
+                        ip: { type: string, nullable: true }
+                        createdAt: { type: string, format: date-time }
+                  siguienteCursor: { type: string, nullable: true }
+                  tieneMas: { type: boolean }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
 
   /api/v1/admin/personas/{id}:
     delete:

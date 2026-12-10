@@ -247,3 +247,22 @@ model TokenDispositivo {
   @@index([personaId, revocadoEn])
   @@map("tokens_dispositivo")
 }
+
+/// Registro de acciones sensibles de la familia. Sin clave foránea a persona:
+/// el rastro debe sobrevivir al borrado de la persona a la que se refiere.
+model RegistroAuditoria {
+  id            String   @id @default(uuid()) @db.Uuid
+  familiarId    String?  @map("familiar_id") @db.Uuid
+  familiarEmail String?  @map("familiar_email")
+  accion        String
+  entidad       String
+  entidadId     String?  @map("entidad_id")
+  personaId     String?  @map("persona_id") @db.Uuid
+  detalle       Json?
+  ip            String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt, id])
+  @@index([personaId, createdAt])
+  @@map("registros_auditoria")
+}

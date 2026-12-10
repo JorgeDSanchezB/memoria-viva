@@ -52,7 +52,7 @@ CONFIG_DIR=../../config npx tsx src/server.ts
 apps/api/src/config       entorno y configuración validada
 apps/api/src/domain       tipos, errores, fábrica, paginación, IA
 apps/api/src/ports        interfaces de infraestructura
-apps/api/src/adapters     DeepSeek, fake, STT, TTS, audio, cola, exportación, repositorios
+apps/api/src/adapters     DeepSeek, fake, STT, TTS, audio, cola, exportación, repositorios, contadores
 apps/api/src/services     casos de uso
 apps/api/src/http         rutas, esquemas, plugins, app
 apps/api/prisma           esquema, migración y seed
@@ -61,7 +61,7 @@ apps/web/src/middleware   cabeceras de seguridad y CSP con nonce
 apps/web/public/sw.js     service worker (precache de la shell)
 apps/web/e2e              pruebas Playwright
 config                    límites, preguntas, tipos, alertas, esquema JSON
-docs/decisions            ADR 001-015
+docs/decisions            ADR 001-016
 docs/api                  OpenAPI
 docs/amenazas.md          modelo de amenazas
 ```
@@ -88,12 +88,13 @@ docs/amenazas.md          modelo de amenazas
 - Pruebas de integración sin Docker en este entorno (ADR 013).
 - Blindaje anti-abuso: CSP con nonce, límites por ruta y bloqueo de login (ADR 014).
 - El JWT del panel sigue en `localStorage`, con CSP y sin puntos de inyección (ADR 015).
+- Auditoría en base de datos, caducidad de enlaces de dispositivo y contadores compartidos opt-in con Redis (ADR 016).
 
 ## Registro de fases
 
 | Fase | Estado | Evidencia |
 | --- | --- | --- |
-| 1. Plan estratégico | Completada | README, ADR 001-015 |
+| 1. Plan estratégico | Completada | README, ADR 001-016 |
 | 2. Modelado de datos | Completada | `prisma/schema.prisma`, migración, JSON Schema |
 | 3. Contratos API | Completada | `docs/api/openapi.yaml`, rutas y esquemas Zod |
 | 4. Inserción extensibles | Completada | `RecuerdoFactory`, validador de esquema, pruebas |
@@ -104,19 +105,20 @@ docs/amenazas.md          modelo de amenazas
 
 ## Estado de verificación
 
-Última verificación completa: commit `f049f97`.
+Última verificación completa: commit `cc243c5` más el trabajo local de auditoría,
+caducidad de enlaces y contadores (verificado antes de commitear).
 
 - `npm run build`: shared, API y web compilan (Next 16.5.1 con Turbopack).
-- `npm test`: 78 pruebas en 18 archivos, todas pasan.
+- `npm test`: 88 pruebas en 21 archivos, todas pasan.
 - `npm run test:e2e`: 22 ejecuciones en 8 specs, todas pasan. Son 20 casos declarados en 7 specs más los 2 del proyecto `service-worker` (el de viewports se repite en tres tamaños más una comprobación extra).
 - `npm run config:validate`: configuración y entorno válidos.
 - `npm audit`: 6 avisos, todos en `vitest`/`vite` (herramientas de prueba, no se despliegan).
 - CSP con nonce: comprobada sobre el HTML servido, no solo sobre la cabecera. Todas las etiquetas `<script>` llevan el nonce de la respuesta (`apps/web/e2e/seguridad.spec.ts`).
 - Origen de confianza detrás del proxy: comprobado con la API en `127.0.0.1:3001` y el navegador en `localhost:3000`. El proxy de Next conserva el anfitrión público, así que la acción del panel pasa; el mismo acceso con un `Origin` ajeno recibe `403`.
-- `docker compose up --build`: **no verificado en este entorno** porque Docker no está disponible. El compose y los Dockerfiles están escritos y revisados estáticamente; la verificación se reproduce con los comandos del README. La migración `20261209120000_capitulo_texto` tampoco se ha aplicado contra un PostgreSQL real.
+- `docker compose up --build`: **no verificado en este entorno** porque Docker no está disponible. El compose y los Dockerfiles están escritos y revisados estáticamente; la verificación se reproduce con los comandos del README. Las migraciones `20261209120000_capitulo_texto` y `20261210153000_auditoria` tampoco se han aplicado contra un PostgreSQL real.
 - Proveedor real: `IA_PROVIDER=tokenharbor` verificado con una llamada de ida y vuelta (modelo `deepseek-v4.1-flash:free`); la cuenta no tiene saldo para modelos de pago.
 - Service worker: verificado con el navegador, incluida la apertura de `/ella` sin red y la comprobación de que nada de `/api/` queda en la caché.
-- Contadores de límites y de bloqueo de login: viven en memoria del proceso. Probados con una sola instancia; no se ha probado con varias.
+- Contadores de límites y de bloqueo de login: en memoria por defecto; con `CONTADORES_MODE=redis` se comparten entre instancias. Probado con un doble del cliente Redis, no contra un servidor Redis real.
 
 ## Traspaso: estado del trabajo (2026-12-09)
 
@@ -126,14 +128,21 @@ docs/amenazas.md          modelo de amenazas
 - **Fase 8.2 — service worker y PWA.** Precache de la shell pública, navegaciones a red primero, estáticos cache-first. Nada de `/api/` se cachea y el panel con sesión no se precachea. Registro solo en producción. El proyecto de Playwright `service-worker` es el único que no bloquea el service worker.
 - **Fase 8.3 — blindaje anti-abuso.** CSP con nonce por petición (sin `unsafe-inline` para scripts), HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` y `Permissions-Policy` con el micrófono solo en `/ella`; límites por ruta para login, registro, turnos y subidas; bloqueo progresivo de login por cuenta y por IP; validación de `Origin`/`Referer` en lo que cambia estado; tope temprano por `content-length`; `404` uniforme para audio y fotos ajenos; `docs/amenazas.md`; ADR 014 y 015.
 
+### Cerrado después de la fase 8 (pendiente local, ya verificado)
+
+- **Auditoría del panel.** Tabla `registros_auditoria` (Prisma + repositorio en memoria), servicio de auditoría y `GET /api/v1/admin/auditoria` con cursor opaco. Se registran exportar, borrar, editar, otorgar o revocar, crear o revocar un enlace y cambiar la contraseña, con cuenta, IP, fecha y persona. El rastro sobrevive al borrado de la persona (sin clave foránea). Ajustes muestra la actividad. `test/auditoria.test.ts` (3 casos).
+- **Caducidad de los enlaces de dispositivo.** `seguridad.enlaceDispositivoDias` (365 por defecto, `0` desactiva): `crearDispositivo` fija `expiresAt`, `autenticarDispositivo` lo rechaza caducado y Ajustes muestra la fecha. `test/dispositivo-caducidad.test.ts` (3 casos) y `e2e/admin.ajustes.spec.ts`.
+- **Contadores compartidos.** Puerto `AlmacenContadores` con adaptador de memoria y de Redis; `CONTADORES_MODE=redis` los comparte entre instancias y los límites por minuto de `@fastify/rate-limit` usan el mismo cliente. `test/contadores-redis.test.ts` (4 casos con un doble del cliente; sin servidor Redis real).
+
 ### Pendiente, en este orden
 
 1. **Verificar el despliegue real (bloqueante).** Nadie ha ejecutado `docker compose up --build` ni aplicado las migraciones contra un PostgreSQL real. Es lo primero que hay que hacer antes de enseñar esto a una familia. Reproducción en el README y en `docs/informe-arbitro.md`.
 2. **Migrar el JWT del panel a cookie `httpOnly` + `SameSite` (ADR 015).** Es el mayor riesgo que queda. Exige protección CSRF, decidir el sitio del panel y de la API, y rehacer el flujo del enlace de dispositivo, que hoy pasa el token en `?t=`.
-3. **Registro de auditoría del panel.** Hoy no se guarda quién exportó, borró o cambió qué, ni cuándo. Es la carencia más importante para el mal uso interno (`docs/amenazas.md`, perfil 3).
-4. **Caducidad de los enlaces de dispositivo.** `crearDispositivo` los crea con `expiresAt: null`: si se copia la URL del móvil, vale para siempre hasta que se revoque. Añadir caducidad y mostrarla en Ajustes.
-5. **Contadores compartidos.** Si la API pasa a más de una instancia, los límites y el bloqueo de login necesitan Redis en vez de memoria.
+3. **Caducidad por inactividad del panel.** Hoy el token vale `JWT_TTL_HOURS` desde el acceso, aunque nadie use el panel.
+4. **Rol de solo lectura.** Solo hay `admin` y `editor`: quien entra al panel puede borrar y exportar todo.
+5. **Token de primer registro.** El alta de la primera familia está abierta hasta que existe una cuenta; con la API expuesta antes del primer arranque, cualquiera puede reclamarla.
 6. **Tope diario de turnos por persona.** Solo si aparece abuso; hoy basta el tope por sesión.
+7. **Segundo factor.** No hay 2FA. Decisión pendiente: para una familia con una sola cuenta compartida, un segundo factor añade una recuperación que puede dejar fuera a quien cuida.
 
 ### Cómo retomar
 

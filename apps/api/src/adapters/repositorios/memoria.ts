@@ -4,18 +4,21 @@ import type {
   Capitulo,
   Consentimiento,
   Familiar,
+  FiltroAuditoria,
   FiltroPaginacion,
   FiltroRecuerdos,
   Libro,
   Pagina,
   Persona,
   Recuerdo,
+  RegistroAuditoria,
   Repositorios,
   SesionEntrevista,
   TokenDispositivo,
   Turno
 } from '../../ports/repositorios.js'
 import type {
+  DatosAuditoria,
   DatosConsentimiento,
   DatosFamiliar,
   DatosPersona,
@@ -546,6 +549,41 @@ class DispositivosMemoria {
   }
 }
 
+class AuditoriaMemoria {
+  private readonly items = new Map<string, RegistroAuditoria>()
+
+  async crear(datos: DatosAuditoria): Promise<RegistroAuditoria> {
+    const registro: RegistroAuditoria = {
+      id: randomUUID(),
+      familiarId: datos.familiarId ?? null,
+      familiarEmail: datos.familiarEmail ?? null,
+      accion: datos.accion,
+      entidad: datos.entidad,
+      entidadId: datos.entidadId ?? null,
+      personaId: datos.personaId ?? null,
+      detalle: datos.detalle ?? null,
+      ip: datos.ip ?? null,
+      createdAt: new Date()
+    }
+    this.items.set(registro.id, registro)
+    return registro
+  }
+
+  async listar(filtro: FiltroAuditoria): Promise<Pagina<RegistroAuditoria>> {
+    return filtrarYPaginar(
+      this.items,
+      filtro,
+      (r) =>
+        (!filtro.personaId || r.personaId === filtro.personaId) &&
+        (!filtro.desde || r.createdAt >= filtro.desde)
+    )
+  }
+
+  async contar(): Promise<number> {
+    return this.items.size
+  }
+}
+
 export class RepositoriosMemoria implements Repositorios {
   readonly personas: PersonasMemoria
   readonly familiares: FamiliaresMemoria
@@ -557,6 +595,7 @@ export class RepositoriosMemoria implements Repositorios {
   readonly libros: LibrosMemoria
   readonly alertas: AlertasMemoria
   readonly dispositivos: DispositivosMemoria
+  readonly auditoria: AuditoriaMemoria
 
   constructor() {
     this.personas = new PersonasMemoria()
@@ -569,5 +608,6 @@ export class RepositoriosMemoria implements Repositorios {
     this.libros = new LibrosMemoria()
     this.alertas = new AlertasMemoria()
     this.dispositivos = new DispositivosMemoria()
+    this.auditoria = new AuditoriaMemoria()
   }
 }

@@ -10,6 +10,15 @@ import { NavAdmin } from '../../../components/organisms/NavAdmin'
 import { Estado, Tarjeta } from '../../../components/atoms/Tarjeta'
 import { Boton } from '../../../components/atoms/Boton'
 
+interface RegistroActividad {
+  id: string
+  familiarEmail: string | null
+  accion: string
+  personaId: string | null
+  detalle: Record<string, unknown> | null
+  createdAt: string
+}
+
 interface DatosAjustes {
   persona: PersonaDTO
   consentimientos: ConsentimientoDTO[]
@@ -18,8 +27,45 @@ interface DatosAjustes {
     nombre: string
     ultimoUsoEn: string | null
     revocadoEn: string | null
+    expiresAt: string | null
     createdAt: string
   }>
+  actividad: RegistroActividad[]
+  nombres: Record<string, string>
+}
+
+/** Texto legible para cada acción auditada; la clave es estable en la API. */
+const ETIQUETAS_ACTIVIDAD: Record<string, string> = {
+  'persona.crear': 'Creó una persona',
+  'persona.actualizar': 'Cambió los datos de una persona',
+  'persona.borrar': 'Borró una persona y todos sus datos',
+  'consentimiento.otorgar': 'Otorgó el consentimiento',
+  'consentimiento.revocar': 'Revocó el consentimiento',
+  'dispositivo.crear': 'Creó un enlace de dispositivo',
+  'dispositivo.revocar': 'Revocó un enlace de dispositivo',
+  'recuerdo.crear': 'Añadió un recuerdo',
+  'recuerdo.actualizar': 'Editó un recuerdo',
+  'recuerdo.validar': 'Validó un recuerdo',
+  'recuerdo.borrar': 'Borró un recuerdo',
+  'libro.generar': 'Pidió generar el libro',
+  'libro.exportar': 'Exportó el libro',
+  'datos.exportar': 'Exportó todos los datos',
+  'password.cambiar': 'Cambió la contraseña del panel',
+  'alerta.resolver': 'Resolvió una alerta'
+}
+
+function fechaHora(iso: string): string {
+  return new Date(iso).toLocaleString('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
+
+function fechaCorta(iso: string): string {
+  return new Date(iso).toLocaleDateString('es-ES')
 }
 
 export default function PaginaAjustes() {
@@ -58,18 +104,21 @@ export default function PaginaAjustes() {
     const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=50')
     const persona = elegirPersona(personas.items)
     if (!persona) throw new Error('No hay ninguna persona creada.')
-    const [consentimientos, dispositivos] = await Promise.all([
+    const [consentimientos, dispositivos, actividad] = await Promise.all([
       api<{ items: ConsentimientoDTO[] }>(
         `/api/v1/admin/personas/${persona.id}/consentimientos?limit=20`
       ),
       api<{ items: DatosAjustes['dispositivos'] }>(
         `/api/v1/admin/personas/${persona.id}/dispositivos?limit=20`
-      )
+      ),
+      api<{ items: RegistroActividad[] }>('/api/v1/admin/auditoria?limit=15')
     ])
     return {
       persona,
       consentimientos: consentimientos.items,
-      dispositivos: dispositivos.items
+      dispositivos: dispositivos.items,
+      actividad: actividad.items,
+      nombres: Object.fromEntries(personas.items.map((p) => [p.id, p.nombre]))
     }
   })
 
@@ -109,12 +158,16 @@ export default function PaginaAjustes() {
   const crearEnlace = async (): Promise<void> => {
     if (!carga.datos) return
     try {
-      const respuesta = await api<{ token: string }>(
+      const respuesta = await api<{ token: string; expiresAt: string | null }>(
         `/api/v1/admin/personas/${carga.datos.persona.id}/dispositivos`,
         { metodo: 'POST', cuerpo: { nombre: 'Móvil de la usuaria' } }
       )
       setEnlace(`${window.location.origin}/ella?t=${respuesta.token}`)
-      setMensaje('Enlace creado. Se muestra una sola vez; guárdalo.')
+      setMensaje(
+        respuesta.expiresAt
+          ? `Enlace creado. Caduca el ${fechaCorta(respuesta.expiresAt)}. Se muestra una sola vez; guárdalo.`
+          : 'Enlace creado sin caducidad. Se muestra una sola vez; guárdalo.'
+      )
       carga.recargar()
     } catch (motivo) {
       setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo crear el enlace.')
@@ -147,6 +200,7 @@ export default function PaginaAjustes() {
       enlaceDescarga.click()
       URL.revokeObjectURL(url)
       setMensaje('Exportación descargada.')
+      carga.recargar()
     } catch (motivo) {
       setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo exportar.')
     }
@@ -264,22 +318,28 @@ export default function PaginaAjustes() {
                 {carga.datos.dispositivos.length > 0 ? (
                   <ul className="mt-4 space-y-2">
                     {carga.datos.dispositivos.map((d) => (
-                      <li
-                        key={d.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 p-3"
-                      >
-                        <span className="text-[17px]">
-                          {d.nombre} · {d.revocadoEn ? 'revocado' : 'activo'}
-                        </span>
-                        {!d.revocadoEn ? (
-                          <button
-                            type="button"
-                            onClick={() => void revocarEnlace(d.id)}
-                            className="min-h-[48px] rounded-xl border-2 border-stone-300 px-3 text-[16px] font-semibold"
-                          >
-                            Revocar
-                          </button>
-                        ) : null}
+                      <li key={d.id} className="rounded-xl bg-stone-50 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[17px]">
+                            {d.nombre} · {d.revocadoEn ? 'revocado' : 'activo'}
+                          </span>
+                          {!d.revocadoEn ? (
+                            <button
+                              type="button"
+                              onClick={() => void revocarEnlace(d.id)}
+                              className="min-h-[48px] rounded-xl border-2 border-stone-300 px-3 text-[16px] font-semibold"
+                            >
+                              Revocar
+                            </button>
+                          ) : null}
+                        </div>
+                        <p className="mt-1 text-[16px] text-stone-600">
+                          {!d.expiresAt
+                            ? 'Sin caducidad: vale hasta que se revoque'
+                            : new Date(d.expiresAt) < new Date()
+                              ? `Caducó el ${fechaCorta(d.expiresAt)}`
+                              : `Caduca el ${fechaCorta(d.expiresAt)}`}
+                        </p>
                       </li>
                     ))}
                   </ul>
@@ -315,6 +375,36 @@ export default function PaginaAjustes() {
                     Borrar todos los datos
                   </Boton>
                 </div>
+              </Tarjeta>
+
+              <Tarjeta>
+                <h2 className="text-[24px] font-bold">Actividad reciente del panel</h2>
+                <p className="mt-1 text-[17px] text-stone-600">
+                  Quién exportó, borró o cambió qué, y cuándo. Se guarda aunque después se borre a
+                  la persona.
+                </p>
+                {carga.datos.actividad.length > 0 ? (
+                  <ul className="mt-4 space-y-2">
+                    {carga.datos.actividad.map((registro) => (
+                      <li key={registro.id} className="rounded-xl bg-stone-50 p-3">
+                        <p className="text-[17px] font-semibold">
+                          {ETIQUETAS_ACTIVIDAD[registro.accion] ?? registro.accion}
+                        </p>
+                        <p className="mt-1 text-[16px] text-stone-600">
+                          {registro.personaId
+                            ? `Persona: ${carga.datos?.nombres[registro.personaId] ?? 'ya borrada'} · `
+                            : ''}
+                          {registro.familiarEmail ?? 'cuenta desconocida'} ·{' '}
+                          {fechaHora(registro.createdAt)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-[17px] text-stone-600">
+                    Todavía no hay acciones registradas.
+                  </p>
+                )}
               </Tarjeta>
             </>
           ) : null}
