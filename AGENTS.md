@@ -4,7 +4,44 @@ Guía operativa para agentes y personas que trabajan en Memoria Viva.
 
 ## Qué es
 
-Memoria Viva es una web responsive para que una persona mayor reconstruya su historia de vida mediante entrevistas conversacionales con IA. La familia administra, cura, exporta y borra los datos desde `/admin`; la usuaria conversa desde `/ella` en su propio móvil, sin instalar nada.
+Memoria Viva es una **aplicación web responsive** (Next.js, un solo build) para
+que una persona mayor reconstruya su historia de vida mediante entrevistas
+conversacionales con IA. La familia administra, cura, exporta y borra los datos
+desde `/admin`; la usuaria conversa desde `/ella` en su propio móvil, sin
+instalar nada.
+
+No hay app nativa ni envoltorio tipo Capacitor o React Native: la misma web se
+sirve por HTTPS y se adapta con breakpoints (regla 3). Se puede **instalar como
+PWA** desde el navegador (`manifest.webmanifest` + service worker, arranque en
+`/ella`), pero instalarla es opcional: el enlace `/ella?t=…` abre la
+conversación directamente.
+
+### Cómo la usa la familia
+
+1. Quien administra crea la cuenta de la familia (con `REGISTRO_TOKEN` la
+   primera vez) y da de alta a la persona acompañada en `/admin/ajustes`.
+2. Otorga el consentimiento y crea un enlace de dispositivo; el panel lo muestra
+   una sola vez y el enlace caduca solo.
+3. Ese enlace se abre en el móvil de la persona. Se canjea por una cookie
+   `HttpOnly` y desaparece de la barra de direcciones.
+4. La persona conversa: la pregunta se lee en voz alta, ella responde hablando o
+   escribiendo, y cada respuesta se guarda antes de transcribirse.
+5. La familia entra a `/admin` desde su propio dispositivo para revisar turnos,
+   curar recuerdos, generar el libro y exportarlo o borrarlo todo.
+
+### Interfaz gráfica
+
+Pantallas de la usuaria (`/ella`, pensada para móvil): pregunta grande leída en
+voz alta, botones Hablar / Repetir / Escribir / Acompañar / Cerrar, y el modo
+texto con «Escribe tu respuesta» y Enviar. Texto mínimo de 24 px, botones de
+64 px y un único botón primario por pantalla (regla 8).
+
+Pantallas de la familia (`/admin`): acceso y alta (`/admin/login`,
+`/admin/registro`), inicio con resumen, últimos turnos y alertas, listado
+virtualizado de recuerdos con filtros y edición, libro con generación y
+exportación HTML/PDF, ajustes (consentimiento, enlace del móvil, personas con
+acceso, exportar y borrar, actividad) y cuenta (contraseña). Un rol `lector` ve
+todo eso sin los controles de cambio.
 
 ## Comandos
 
@@ -122,6 +159,7 @@ ejecuciones E2E y `config:validate` se ejecutaron de verdad antes de ese commit.
 - Cookie de sesión: comprobada en Chromium a través del proxy de Next. La respuesta del login trae `HttpOnly`/`SameSite=Strict`, el panel funciona con la cookie sola y ni `document.cookie` ni `localStorage` contienen el token (`e2e/seguridad.spec.ts`).
 - `COOKIE_SECURE`: por defecto activo en producción y apagado en desarrollo y pruebas (HTTP). Se puede forzar con la variable de entorno del mismo nombre.
 - Roles y alta de cuentas: el `lector` se comprueba en Chromium (etiqueta «Solo lectura», controles ocultos y `403` de la API); el token de primer registro y el tope diario están cubiertos por Vitest (`registro-token.test.ts`, `tope-diario.test.ts`).
+- Interfaz gráfica: verificada en Chromium a 390x844, 768x1024 y 1280x800 (E2E de `/ella` y del panel). **No** se ha probado en un teléfono físico ni en Safari; ver `docs/informe-arbitro.md`.
 - Contadores de límites y de bloqueo de login: en memoria por defecto; con `CONTADORES_MODE=redis` se comparten entre instancias. Probado con un doble del cliente Redis, no contra un servidor Redis real.
 
 ## Traspaso: estado del trabajo (2026-12-10)
