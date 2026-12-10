@@ -13,6 +13,7 @@ import type {
   Recuerdo,
   RegistroAuditoria,
   Repositorios,
+  RolFamiliar,
   SesionEntrevista,
   TokenDispositivo,
   Turno
@@ -111,6 +112,18 @@ class FamiliaresMemoria {
 
   async contar(): Promise<number> {
     return this.items.size
+  }
+
+  async contarPorRol(rol: RolFamiliar): Promise<number> {
+    return [...this.items.values()].filter((f) => f.rol === rol).length
+  }
+
+  async listar(filtro: FiltroPaginacion): Promise<Pagina<Familiar>> {
+    return filtrarYPaginar(this.items, filtro, () => true)
+  }
+
+  async borrar(id: string): Promise<boolean> {
+    return this.items.delete(id)
   }
 
   async actualizarPassword(id: string, passwordHash: string): Promise<boolean> {
@@ -323,6 +336,16 @@ class TurnosMemoria {
 
   async contarPorSesion(sesionId: string): Promise<number> {
     return [...this.items.values()].filter((t) => t.sesionId === sesionId).length
+  }
+
+  async contarPorPersonaDesde(personaId: string, desde: Date): Promise<number> {
+    let total = 0
+    for (const turno of this.items.values()) {
+      if (turno.rol !== 'usuaria' || turno.createdAt < desde) continue
+      const sesion = await this.sesiones.obtenerPorId(turno.sesionId)
+      if (sesion?.personaId === personaId) total += 1
+    }
+    return total
   }
 
   async listarConAudioAntesDe(fecha: Date, limite: number): Promise<Turno[]> {

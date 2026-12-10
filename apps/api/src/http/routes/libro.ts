@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import type { Contenedor } from '../../container.js'
 import { formatoExportacionSchema } from '../schemas/index.js'
-import { exigirAdmin } from '../plugins/auth.js'
+import { exigirAccesoCompleto, exigirAdmin } from '../plugins/auth.js'
 import { capituloDTO, libroDTO } from '../serializers.js'
 import { ErrorNoEncontrado } from '../../domain/errors.js'
 
@@ -32,7 +32,7 @@ export async function rutasLibro(app: FastifyInstance, c: Contenedor): Promise<v
   })
 
   app.get('/api/v1/admin/personas/:id/libro/exportacion', async (request, reply) => {
-    const admin = exigirAdmin(request)
+    const admin = exigirAccesoCompleto(request)
     const { id } = request.params as { id: string }
     const query = request.query as { formato?: string }
     const formato = formatoExportacionSchema.parse(query.formato ?? 'html')
@@ -49,7 +49,7 @@ export async function rutasLibro(app: FastifyInstance, c: Contenedor): Promise<v
   })
 
   app.get('/api/v1/admin/personas/:id/exportacion', async (request) => {
-    const admin = exigirAdmin(request)
+    const admin = exigirAccesoCompleto(request)
     const { id } = request.params as { id: string }
     const exportado = await c.datos.exportarTodo(id)
     await c.auditoria.registrar(

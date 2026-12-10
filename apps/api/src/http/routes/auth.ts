@@ -1,9 +1,22 @@
+import { timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Contenedor } from '../../container.js'
 import { cambioPasswordSchema, loginSchema, registroSchema } from '../schemas/index.js'
 import { exigirAdmin } from '../plugins/auth.js'
 import { borrarCookie, opcionesCookieSesion, ponerCookie } from '../plugins/cookies.js'
-import { ErrorAutenticacion, ErrorDemasiadasPeticiones } from '../../domain/errors.js'
+import {
+  ErrorAutorizacion,
+  ErrorAutenticacion,
+  ErrorDemasiadasPeticiones
+} from '../../domain/errors.js'
+
+/** Comparación en tiempo constante: el token no se filtra por el tiempo. */
+function tokensIguales(recibido: string, esperado: string): boolean {
+  const a = Buffer.from(recibido)
+  const b = Buffer.from(esperado)
+  if (a.length !== b.length) return false
+  return timingSafeEqual(a, b)
+}
 
 /** Clave de bloqueo por cuenta: el correo no distingue mayúsculas ni espacios. */
 function claveCuenta(email: string): string {
@@ -82,6 +95,17 @@ export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): P
       }
     },
     async (request, reply) => {
+      // Con la API expuesta antes del primer arranque, cualquiera podría
+      // reclamar la cuenta. El token de primer registro lo impide; una vez
+      // existe la familia, el alta se cierra sola igualmente.
+      const esperado = contenedor.env.REGISTRO_TOKEN
+      if (esperado) {
+        const crudo = request.headers['x-registro-token']
+        const recibido = Array.isArray(crudo) ? crudo[0] : crudo
+        if (typeof recibido !== 'string' || !tokensIguales(recibido, esperado)) {
+          throw new ErrorAutorizacion('Falta el token de primer registro.')
+        }
+      }
       const datos = registroSchema.parse(request.body)
       const resultado = await contenedor.auth.registrar(
         datos.nombre,

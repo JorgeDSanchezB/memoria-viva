@@ -8,6 +8,7 @@ import type {
   TipoRecuerdoDTO
 } from '@memoria-viva/shared'
 import { api } from '../../../lib/api'
+import { useSesion } from '../../../lib/sesion'
 import { useCarga } from '../../../lib/useCarga'
 import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
@@ -30,6 +31,7 @@ interface PaginaRecuerdos {
 }
 
 export default function PaginaRecuerdos() {
+  const { soloLectura } = useSesion()
   const [items, setItems] = useState<RecuerdoDTO[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [tieneMas, setTieneMas] = useState(false)
@@ -202,6 +204,7 @@ export default function PaginaRecuerdos() {
                 </p>
               ) : null}
 
+              {!soloLectura ? (
               <Tarjeta>
                 <h2 className="text-[22px] font-bold">Añadir un recuerdo</h2>
                 <form onSubmit={crear} className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -293,6 +296,7 @@ export default function PaginaRecuerdos() {
                   </div>
                 </form>
               </Tarjeta>
+              ) : null}
 
               <div className="flex flex-wrap items-end gap-3">
                 <div>
@@ -374,18 +378,20 @@ export default function PaginaRecuerdos() {
                     esquema={carga.datos.config.esquema}
                     tipos={carga.datos.config.tipos}
                   />
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Boton
-                      variante="primario"
-                      onClick={() => void validar()}
-                      disabled={seleccionado.estado === 'listo'}
-                    >
-                      Validar
-                    </Boton>
-                    <Boton variante="peligro" onClick={() => void borrar()}>
-                      Borrar
-                    </Boton>
-                  </div>
+                  {!soloLectura ? (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Boton
+                        variante="primario"
+                        onClick={() => void validar()}
+                        disabled={seleccionado.estado === 'listo'}
+                      >
+                        Validar
+                      </Boton>
+                      <Boton variante="peligro" onClick={() => void borrar()}>
+                        Borrar
+                      </Boton>
+                    </div>
+                  ) : null}
                 </aside>
               ) : null}
             </>

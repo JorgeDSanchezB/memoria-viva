@@ -5,7 +5,7 @@ import {
   scryptSync,
   timingSafeEqual
 } from 'node:crypto'
-import type { Repositorios } from '../ports/repositorios.js'
+import type { Repositorios, RolFamiliar } from '../ports/repositorios.js'
 import type { Persona } from '../domain/types.js'
 import {
   ErrorAutenticacion,
@@ -19,7 +19,7 @@ export interface SesionAdmin {
   familiarId: string
   nombre: string
   email: string
-  rol: 'admin' | 'editor'
+  rol: RolFamiliar
 }
 
 export interface SesionDispositivo {
@@ -73,7 +73,7 @@ export class ServicioAuth {
         familiarId: familiar.id,
         nombre: familiar.nombre,
         email: familiar.email,
-        rol: familiar.rol as 'admin' | 'editor'
+        rol: familiar.rol as RolFamiliar
       }
     }
   }
@@ -185,7 +185,7 @@ export class ServicioAuth {
       familiarId: familiar.id,
       nombre: familiar.nombre,
       email: familiar.email,
-      rol: familiar.rol as 'admin' | 'editor'
+      rol: familiar.rol as RolFamiliar
     }
   }
 

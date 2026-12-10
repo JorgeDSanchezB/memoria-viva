@@ -61,6 +61,8 @@ enum Sensibilidad {
 enum RolFamiliar {
   admin
   editor
+  /// Solo lectura: ve el panel, no cambia nada ni exporta.
+  lector
 }
 
 model Persona {

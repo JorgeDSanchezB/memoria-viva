@@ -10,6 +10,7 @@ import type {
   Persona,
   Recuerdo,
   RegistroAuditoria,
+  RolFamiliar,
   SesionEntrevista,
   TokenDispositivo,
   Turno
@@ -26,6 +27,7 @@ export type {
   Persona,
   Recuerdo,
   RegistroAuditoria,
+  RolFamiliar,
   SesionEntrevista,
   TokenDispositivo,
   Turno
@@ -48,7 +50,7 @@ export interface DatosFamiliar {
   nombre: string
   email: string
   passwordHash: string
-  rol: 'admin' | 'editor'
+  rol: RolFamiliar
 }
 
 export interface DatosConsentimiento {
@@ -112,8 +114,11 @@ export interface RepositorioFamiliares {
   crear(datos: DatosFamiliar): Promise<Familiar>
   obtenerPorEmail(email: string): Promise<Familiar | null>
   obtenerPorId(id: string): Promise<Familiar | null>
+  listar(filtro: FiltroPaginacion): Promise<Pagina<Familiar>>
   contar(): Promise<number>
+  contarPorRol(rol: RolFamiliar): Promise<number>
   actualizarPassword(id: string, passwordHash: string): Promise<boolean>
+  borrar(id: string): Promise<boolean>
 }
 
 export interface RepositorioConsentimientos {
@@ -151,6 +156,8 @@ export interface RepositorioTurnos {
   actualizar(id: string, campos: Partial<Turno>): Promise<Turno | null>
   borrarPorPersona(personaId: string): Promise<void>
   contarPorSesion(sesionId: string): Promise<number>
+  /** Turnos de la persona (solo sus respuestas) desde la fecha indicada. */
+  contarPorPersonaDesde(personaId: string, desde: Date): Promise<number>
 }
 
 export interface RepositorioRecuerdos {

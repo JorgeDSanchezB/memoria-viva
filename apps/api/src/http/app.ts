@@ -17,6 +17,7 @@ import { rutasConfig } from './routes/config.js'
 import { rutasAudio } from './routes/audio.js'
 import { rutasFotos } from './routes/fotos.js'
 import { rutasAuditoria } from './routes/auditoria.js'
+import { rutasFamiliares } from './routes/familiares.js'
 
 export async function construirApp(contenedor: Contenedor): Promise<FastifyInstance> {
   const app = Fastify({
@@ -185,6 +186,7 @@ export async function construirApp(contenedor: Contenedor): Promise<FastifyInsta
   await rutasAudio(app, contenedor)
   await rutasFotos(app, contenedor)
   await rutasAuditoria(app, contenedor)
+  await rutasFamiliares(app, contenedor)
 
   return app
 }

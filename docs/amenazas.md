@@ -61,6 +61,10 @@ Busca lo de siempre: entrar sin credenciales, sacar datos, tumbar el servicio.
 - Los contadores de límites y de bloqueo pueden compartirse entre instancias con
   `CONTADORES_MODE=redis`: todas suman en el mismo sitio, no una por proceso.
   *(prueba: `contadores-redis.test.ts`, con un doble del cliente; ver ADR 016)*
+- El alta de la primera familia exige `REGISTRO_TOKEN` (cabecera
+  `x-registro-token`), así que quien llegue antes a una API publicada sin
+  estrenar no puede reclamar la cuenta. En producción el arranque se niega sin
+  él. *(prueba: `registro-token.test.ts`)*
 
 **Lo que queda abierto**
 
@@ -72,9 +76,6 @@ Busca lo de siempre: entrar sin credenciales, sacar datos, tumbar el servicio.
   instancias.
 - La ruta a Redis está probada con un doble del cliente, no contra un servidor
   Redis real en este entorno (igual que la cola BullMQ).
-- El registro inicial está abierto hasta que existe la primera familia. Con la
-  API expuesta a internet antes del primer arranque, cualquiera puede reclamar
-  la cuenta. Hay que registrar a la familia antes de publicar el servicio.
 
 ### 2. Un troll (busca ruido, no datos)
 
@@ -90,12 +91,15 @@ panel inservible.
   del canal externo no pierde el turno (`ia-fallos.test.ts`).
 - La cuarentena no descarta: un recuerdo inválido queda `requiere_revision` y
   fuera de los capítulos, así que el ruido no llega al libro.
+- Tope diario de respuestas por persona (`sesion.maxTurnosPorDia`), apagado por
+  defecto: si se enciende, una persona no puede encadenar sesiones sin fin el
+  mismo día. *(prueba: `tope-diario.test.ts`)*
 
 **Lo que queda abierto**
 
-- Un dispositivo legítimo puede generar hasta el tope de turnos de cada sesión;
-  no hay límite diario por persona. Si aparece abuso, el siguiente paso es un
-  tope por persona y día en `config/limits.yaml`.
+- Si una familia enciende el tope diario, una conversación larga y buena puede
+  cortarse a mitad. Por eso viene en `0`: se activa cuando hay un problema, no
+  antes.
 
 ### 3. Un usuario abusivo con credenciales propias
 
@@ -115,11 +119,16 @@ historia, borra recuerdos por enfado, comparte el enlace con quien no debe.
   otorgar o revocar, crear o revocar un enlace, cambiar la contraseña), con la
   cuenta familiar, la fecha, la IP y la persona afectada. El rastro sobrevive al
   borrado de la persona. *(prueba: `auditoria.test.ts`)*
+- Dar acceso ya no obliga a compartir la contraseña de administración: se crea
+  otra cuenta con una contraseña temporal y un rol. Un `lector` ve el panel y el
+  libro, pero no exporta, no ve la auditoría y no cambia nada. *(pruebas:
+  `familia-lector.test.ts` y `e2e/solo-lectura.spec.ts`)*
 
 **Lo que queda abierto**
 
-- Solo hay dos roles (`admin` y `editor`) y ningún permiso por persona: quien
-  entra al panel ve a todas las personas acompañadas.
+- El rol `lector` es de panel completo: ve a todas las personas acompañadas. No
+  hay permisos por persona; si se acompaña a dos familias distintas, hay que
+  separarlas en despliegues separados.
 
 ### 4. La familia, con acceso legítimo y mal uso
 
@@ -138,6 +147,9 @@ en voz alta, dejar la sesión abierta en un móvil compartido).
   *(pruebas: `sesion-cookie.test.ts`)*
 - El enlace del móvil caduca solo y se revoca desde Ajustes; el panel muestra la
   fecha de caducidad de cada enlace.
+- El acceso se puede repartir: una cuenta `lector` mira sin poder exportar,
+  borrar ni cambiar nada, y cada cuenta tiene su contraseña. *(pruebas:
+  `familia-lector.test.ts`)*
 - `docs/privacidad.md` deja por escrito qué se guarda y qué se envía.
 
 **Lo que queda abierto**
@@ -146,8 +158,6 @@ en voz alta, dejar la sesión abierta en un móvil compartido).
   después entra al panel hasta que caduque por inactividad o alguien cierre
   sesión. Es el precio de no pedir la contraseña cada vez.
 - No hay segundo factor.
-- No hay forma de dar acceso de solo lectura a un familiar que solo quiere mirar
-  el libro.
 
 ## Decisiones de diseño que sostienen lo anterior
 
@@ -164,8 +174,8 @@ en voz alta, dejar la sesión abierta en un móvil compartido).
 ## Cómo se comprueba
 
 ```bash
-npm test                    # 93 pruebas, incluidas las de blindaje, auditoría y sesión
-npm run test:e2e            # 23 ejecuciones, incluidas CSP, cookie de sesión y service worker
+npm test                    # 99 pruebas, incluidas las de blindaje, auditoría, sesión y roles
+npm run test:e2e            # 24 ejecuciones, incluidas CSP, cookie de sesión y solo lectura
 npm run config:validate     # límites y cabeceras válidos
 ```
 

@@ -115,7 +115,8 @@ describe('configuración validada al arranque', () => {
       cargarEnv({
         ...base,
         ADMIN_DEMO_PASSWORD: 'otra-clave-larga-2026',
-        DEVICE_DEMO_TOKEN: 'token-de-dispositivo-propio-2026'
+        DEVICE_DEMO_TOKEN: 'token-de-dispositivo-propio-2026',
+        REGISTRO_TOKEN: 'token-de-primer-registro-1234567890'
       })
     ).not.toThrow()
   })

@@ -18,7 +18,16 @@ interface RegistroActividad {
   createdAt: string
 }
 
+interface FamiliarPanel {
+  id: string
+  nombre: string
+  email: string
+  rol: 'admin' | 'editor' | 'lector'
+  createdAt: string
+}
+
 interface DatosAjustes {
+  rol: 'admin' | 'editor' | 'lector'
   persona: PersonaDTO
   consentimientos: ConsentimientoDTO[]
   dispositivos: Array<{
@@ -29,6 +38,7 @@ interface DatosAjustes {
     expiresAt: string | null
     createdAt: string
   }>
+  familiares: FamiliarPanel[]
   actividad: RegistroActividad[]
   nombres: Record<string, string>
 }
@@ -50,7 +60,15 @@ const ETIQUETAS_ACTIVIDAD: Record<string, string> = {
   'libro.exportar': 'Exportó el libro',
   'datos.exportar': 'Exportó todos los datos',
   'password.cambiar': 'Cambió la contraseña del panel',
-  'alerta.resolver': 'Resolvió una alerta'
+  'alerta.resolver': 'Resolvió una alerta',
+  'familiar.crear': 'Dio acceso a otro familiar',
+  'familiar.borrar': 'Quitó el acceso a un familiar'
+}
+
+const ETIQUETA_ROL: Record<string, string> = {
+  admin: 'Administra',
+  editor: 'Edita',
+  lector: 'Solo lectura'
 }
 
 function fechaHora(iso: string): string {
@@ -73,6 +91,12 @@ export default function PaginaAjustes() {
   const [confirmacion, setConfirmacion] = useState('')
   const [nombreNueva, setNombreNueva] = useState('')
   const [fechaNueva, setFechaNueva] = useState('')
+  const [nuevoFamiliar, setNuevoFamiliar] = useState({
+    nombre: '',
+    email: '',
+    rol: 'lector' as FamiliarPanel['rol']
+  })
+  const [passwordTemporal, setPasswordTemporal] = useState<string | null>(null)
 
   const crearPersona = async (evento: React.FormEvent): Promise<void> => {
     evento.preventDefault()
@@ -94,26 +118,61 @@ export default function PaginaAjustes() {
   }
 
   const carga = useCarga(async () => {
+    const sesion = await api<{ familiar: { familiarId: string; rol: DatosAjustes['rol'] } }>(
+      '/api/v1/auth/sesion'
+    )
     const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=50')
     const persona = elegirPersona(personas.items)
     if (!persona) throw new Error('No hay ninguna persona creada.')
-    const [consentimientos, dispositivos, actividad] = await Promise.all([
+    const [consentimientos, dispositivos, familiares, actividad] = await Promise.all([
       api<{ items: ConsentimientoDTO[] }>(
         `/api/v1/admin/personas/${persona.id}/consentimientos?limit=20`
       ),
       api<{ items: DatosAjustes['dispositivos'] }>(
         `/api/v1/admin/personas/${persona.id}/dispositivos?limit=20`
       ),
-      api<{ items: RegistroActividad[] }>('/api/v1/admin/auditoria?limit=15')
+      api<{ items: FamiliarPanel[] }>('/api/v1/admin/familiares?limit=50'),
+      // El registro de auditoría no está al alcance de un lector.
+      sesion.familiar.rol === 'lector'
+        ? Promise.resolve({ items: [] as RegistroActividad[] })
+        : api<{ items: RegistroActividad[] }>('/api/v1/admin/auditoria?limit=15')
     ])
     return {
+      rol: sesion.familiar.rol,
       persona,
       consentimientos: consentimientos.items,
       dispositivos: dispositivos.items,
+      familiares: familiares.items,
       actividad: actividad.items,
       nombres: Object.fromEntries(personas.items.map((p) => [p.id, p.nombre]))
     }
   })
+
+  const crearFamiliar = async (evento: React.FormEvent): Promise<void> => {
+    evento.preventDefault()
+    try {
+      const respuesta = await api<{ familiar: FamiliarPanel; passwordTemporal: string }>(
+        '/api/v1/admin/familiares',
+        { metodo: 'POST', cuerpo: nuevoFamiliar }
+      )
+      setPasswordTemporal(respuesta.passwordTemporal)
+      setMensaje(`Acceso creado para ${respuesta.familiar.email}.`)
+      setNuevoFamiliar({ nombre: '', email: '', rol: 'lector' })
+      carga.recargar()
+    } catch (motivo) {
+      setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo crear el acceso.')
+    }
+  }
+
+  const quitarFamiliar = async (id: string): Promise<void> => {
+    try {
+      await api(`/api/v1/admin/familiares/${id}`, { metodo: 'DELETE' })
+      setMensaje('Acceso retirado.')
+      carga.recargar()
+    } catch (motivo) {
+      setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo retirar el acceso.')
+    }
+  }
 
   const otorgar = async (): Promise<void> => {
     if (!carga.datos) return
@@ -213,6 +272,7 @@ export default function PaginaAjustes() {
   }
 
   const activo = carga.datos?.consentimientos.find((c) => c.estado === 'activo')
+  const soloLectura = carga.datos?.rol === 'lector'
 
   return (
     <>
@@ -228,8 +288,16 @@ export default function PaginaAjustes() {
                 </p>
               ) : null}
 
-              <Tarjeta>
-                <h2 className="text-[24px] font-bold">Añadir otra persona</h2>
+              {soloLectura ? (
+                <p className="rounded-xl bg-stone-100 p-3 text-[17px] text-stone-700">
+                  Tu cuenta es de solo lectura: puedes consultar la historia, el libro y los
+                  ajustes, pero no cambiar nada ni exportar datos.
+                </p>
+              ) : null}
+
+              {!soloLectura ? (
+                <Tarjeta>
+                  <h2 className="text-[24px] font-bold">Añadir otra persona</h2>
                 <p className="mt-1 text-[17px] text-stone-600">
                   Cada persona tiene su propia conversación, sus recuerdos y su libro. Cambia
                   entre ellas con el selector de arriba.
@@ -263,6 +331,7 @@ export default function PaginaAjustes() {
                   <Boton type="submit">Crear persona</Boton>
                 </form>
               </Tarjeta>
+              ) : null}
 
               <Tarjeta>
                 <h2 className="text-[24px] font-bold">{carga.datos.persona.nombre}</h2>
@@ -270,16 +339,18 @@ export default function PaginaAjustes() {
                   Consentimiento {activo ? 'activo' : 'no activo'}. La persona puede revocarlo en
                   cualquier momento.
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Boton variante="primario" onClick={() => void otorgar()}>
-                    Otorgar consentimiento
-                  </Boton>
-                  {activo ? (
-                    <Boton variante="peligro" onClick={() => void revocar(activo.id)}>
-                      Revocar
+                {!soloLectura ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Boton variante="primario" onClick={() => void otorgar()}>
+                      Otorgar consentimiento
                     </Boton>
-                  ) : null}
-                </div>
+                    {activo ? (
+                      <Boton variante="peligro" onClick={() => void revocar(activo.id)}>
+                        Revocar
+                      </Boton>
+                    ) : null}
+                  </div>
+                ) : null}
                 {carga.datos.consentimientos.length > 0 ? (
                   <ul className="mt-4 space-y-2">
                     {carga.datos.consentimientos.map((c) => (
@@ -299,9 +370,11 @@ export default function PaginaAjustes() {
                 <p className="mt-1 text-[17px] text-stone-600">
                   Ábrelo en el móvil de tu familiar. No hace falta instalar nada.
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Boton onClick={() => void crearEnlace()}>Crear enlace</Boton>
-                </div>
+                {!soloLectura ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Boton onClick={() => void crearEnlace()}>Crear enlace</Boton>
+                  </div>
+                ) : null}
                 {enlace ? (
                   <p className="mt-3 break-all rounded-xl bg-amber-50 p-3 text-[18px] text-amber-900">
                     {enlace}
@@ -315,7 +388,7 @@ export default function PaginaAjustes() {
                           <span className="text-[17px]">
                             {d.nombre} · {d.revocadoEn ? 'revocado' : 'activo'}
                           </span>
-                          {!d.revocadoEn ? (
+                          {!d.revocadoEn && !soloLectura ? (
                             <button
                               type="button"
                               onClick={() => void revocarEnlace(d.id)}
@@ -339,7 +412,97 @@ export default function PaginaAjustes() {
               </Tarjeta>
 
               <Tarjeta>
-                <h2 className="text-[24px] font-bold">Exportar y borrar</h2>
+                <h2 className="text-[24px] font-bold">Personas con acceso</h2>
+                <p className="mt-1 text-[17px] text-stone-600">
+                  Quién puede entrar al panel. «Solo lectura» sirve para un familiar que quiere
+                  ver la historia sin poder cambiarla.
+                </p>
+                <ul className="mt-4 space-y-2">
+                  {carga.datos.familiares.map((f) => (
+                    <li key={f.id} className="rounded-xl bg-stone-50 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[17px]">
+                          {f.nombre} · {f.email} · {ETIQUETA_ROL[f.rol] ?? f.rol}
+                        </span>
+                        {!soloLectura ? (
+                          <button
+                            type="button"
+                            onClick={() => void quitarFamiliar(f.id)}
+                            className="min-h-[48px] rounded-xl border-2 border-stone-300 px-3 text-[16px] font-semibold"
+                          >
+                            Quitar acceso
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {!soloLectura ? (
+                  <form onSubmit={crearFamiliar} className="mt-4 space-y-3">
+                    <div>
+                      <label className="block text-[17px] font-semibold" htmlFor="familiar-nombre">
+                        Nombre
+                      </label>
+                      <input
+                        id="familiar-nombre"
+                        value={nuevoFamiliar.nombre}
+                        onChange={(e) =>
+                          setNuevoFamiliar({ ...nuevoFamiliar, nombre: e.target.value })
+                        }
+                        className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                        required
+                        minLength={2}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[17px] font-semibold" htmlFor="familiar-email">
+                        Correo electrónico
+                      </label>
+                      <input
+                        id="familiar-email"
+                        type="email"
+                        value={nuevoFamiliar.email}
+                        onChange={(e) =>
+                          setNuevoFamiliar({ ...nuevoFamiliar, email: e.target.value })
+                        }
+                        className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[17px] font-semibold" htmlFor="familiar-rol">
+                        Permiso
+                      </label>
+                      <select
+                        id="familiar-rol"
+                        value={nuevoFamiliar.rol}
+                        onChange={(e) =>
+                          setNuevoFamiliar({
+                            ...nuevoFamiliar,
+                            rol: e.target.value as FamiliarPanel['rol']
+                          })
+                        }
+                        className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                      >
+                        <option value="lector">Solo lectura</option>
+                        <option value="editor">Puede editar</option>
+                        <option value="admin">Administra</option>
+                      </select>
+                    </div>
+                    <Boton type="submit">Dar acceso</Boton>
+                  </form>
+                ) : null}
+                {passwordTemporal ? (
+                  <p className="mt-3 break-all rounded-xl bg-amber-50 p-3 text-[18px] text-amber-900">
+                    Contraseña temporal: {passwordTemporal} — se muestra una sola vez. Que la
+                    cambie al entrar, en «Cuenta».
+                  </p>
+                ) : null}
+              </Tarjeta>
+
+              {!soloLectura ? (
+                <Tarjeta>
+                  <h2 className="text-[24px] font-bold">Exportar y borrar</h2>
                 <p className="mt-1 text-[17px] text-stone-600">
                   Puedes llevarte todos los datos o borrarlos por completo. El borrado es
                   irreversible.
@@ -359,18 +522,20 @@ export default function PaginaAjustes() {
                     placeholder={`BORRAR ${carga.datos.persona.nombre}`}
                   />
                   <Boton
-                    variante="peligro"
-                    className="mt-2"
-                    onClick={() => void borrarTodo()}
-                    disabled={confirmacion !== `BORRAR ${carga.datos.persona.nombre}`}
-                  >
-                    Borrar todos los datos
-                  </Boton>
-                </div>
-              </Tarjeta>
+                      variante="peligro"
+                      className="mt-2"
+                      onClick={() => void borrarTodo()}
+                      disabled={confirmacion !== `BORRAR ${carga.datos.persona.nombre}`}
+                    >
+                      Borrar todos los datos
+                    </Boton>
+                  </div>
+                </Tarjeta>
+              ) : null}
 
-              <Tarjeta>
-                <h2 className="text-[24px] font-bold">Actividad reciente del panel</h2>
+              {!soloLectura ? (
+                <Tarjeta>
+                  <h2 className="text-[24px] font-bold">Actividad reciente del panel</h2>
                 <p className="mt-1 text-[17px] text-stone-600">
                   Quién exportó, borró o cambió qué, y cuándo. Se guarda aunque después se borre a
                   la persona.
@@ -397,7 +562,8 @@ export default function PaginaAjustes() {
                     Todavía no hay acciones registradas.
                   </p>
                 )}
-              </Tarjeta>
+                </Tarjeta>
+              ) : null}
             </>
           ) : null}
         </Estado>

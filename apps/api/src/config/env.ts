@@ -48,6 +48,15 @@ export const envSchema = z
     JWT_SECRET: z.string().min(16),
     JWT_TTL_HOURS: z.coerce.number().int().positive().default(12),
     /**
+     * Token para el alta de la primera familia. Con la API expuesta antes del
+     * primer arranque, sin él cualquiera podría reclamar la cuenta. Es
+     * obligatorio en producción.
+     */
+    REGISTRO_TOKEN: z.preprocess(
+      (valor) => (valor === '' ? undefined : valor),
+      z.string().min(16).optional()
+    ),
+    /**
      * `Secure` en las cookies de sesión. Por defecto va activo en producción.
      * Un despliegue de desarrollo servido por HTTP lo pone a `false`.
      */
@@ -153,6 +162,14 @@ export const envSchema = z
           code: z.ZodIssueCode.custom,
           path: ['JWT_SECRET'],
           message: 'En producción JWT_SECRET no puede ser el valor de ejemplo.'
+        })
+      }
+      if (!env.REGISTRO_TOKEN) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['REGISTRO_TOKEN'],
+          message:
+            'En producción hay que fijar REGISTRO_TOKEN para que nadie reclame la cuenta antes que la familia.'
         })
       }
       if (env.IA_MODE === 'demo') {

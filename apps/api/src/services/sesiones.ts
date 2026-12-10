@@ -100,6 +100,23 @@ export class ServicioSesiones {
         'limite_turnos'
       )
     }
+    // Tope diario por persona: apagado por defecto (0). Es la red de seguridad
+    // si algún día una persona o un dispositivo abusa de la conversación.
+    const topeDiario = this.config.limites.sesion.maxTurnosPorDia
+    if (topeDiario > 0) {
+      const inicioDelDia = new Date()
+      inicioDelDia.setHours(0, 0, 0, 0)
+      const usadosHoy = await this.repos.turnos.contarPorPersonaDesde(
+        personaId,
+        inicioDelDia
+      )
+      if (usadosHoy >= topeDiario) {
+        throw new ErrorConflicto(
+          'Por hoy ya hemos hablado bastante. Mañana seguimos con tu historia.',
+          'limite_turnos_diario'
+        )
+      }
+    }
     if (
       entrada.duracionMs !== null &&
       entrada.duracionMs !== undefined &&

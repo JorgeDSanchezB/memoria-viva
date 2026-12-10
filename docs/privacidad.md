@@ -91,6 +91,9 @@ navegador y puede implicar al fabricante del navegador; para evitarlo, usa
 - El panel guarda un registro de auditoría de las acciones sensibles (exportar,
   borrar, cambiar el consentimiento o los enlaces) con la cuenta y la fecha; no
   guarda el contenido de los recuerdos.
+- El acceso se reparte por cuentas: quien administra puede crear una cuenta de
+  solo lectura para un familiar que quiera mirar el libro sin poder exportar ni
+  cambiar nada. Cada cuenta tiene su contraseña; no se comparte.
 - El arranque en `NODE_ENV=production` se niega si siguen las credenciales de
   demostración o si la IA está en modo demo.
 - Pendiente antes de producción: HTTPS obligatorio, backups cifrados y

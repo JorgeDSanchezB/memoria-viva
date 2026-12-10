@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { ServicioAuth, SesionAdmin, SesionDispositivo } from '../../services/auth.js'
-import { ErrorAutenticacion } from '../../domain/errors.js'
+import { ErrorAutorizacion, ErrorAutenticacion } from '../../domain/errors.js'
 import { leerCookie, ponerCookie } from './cookies.js'
 
 declare module 'fastify' {
@@ -27,6 +27,9 @@ export interface OpcionesSesion {
    */
   renovarSesion: boolean
 }
+
+/** Métodos que no cambian nada: el único trabajo de un rol `lector`. */
+const METODOS_LECTURA = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 /** Rutas que se autentican solas (o que crean la sesión). */
 const RUTAS_PUBLICAS = new Set([
@@ -95,6 +98,17 @@ export function registrarAuth(
         throw error
       }
       if (viaCookie && opciones.renovarSesion) renovarCookieSesion(reply, auth, request.admin, opciones)
+      // El rol `lector` ve el panel pero no cambia nada. Se corta aquí, en un solo
+      // sitio, para que ninguna ruta nueva se olvide de comprobarlo. Las rutas
+      // de `/api/v1/auth/` quedan fuera: cambiar la propia contraseña o cerrar
+      // sesión no es administrar.
+      if (
+        request.admin.rol === 'lector' &&
+        ruta.startsWith('/api/v1/admin/') &&
+        !METODOS_LECTURA.has(request.method)
+      ) {
+        throw new ErrorAutorizacion('Tu cuenta es de solo lectura: no puede cambiar nada.')
+      }
     }
   })
 }
@@ -132,6 +146,18 @@ export function exigirAdmin(request: FastifyRequest): SesionAdmin {
 export function exigirDispositivo(request: FastifyRequest): SesionDispositivo {
   if (!request.dispositivo) throw new ErrorAutenticacion()
   return request.dispositivo
+}
+
+/**
+ * La familia con rol `lector` puede ver el panel, pero no exportar la historia
+ * ni consultar el registro de auditoría: son las dos salidas de datos.
+ */
+export function exigirAccesoCompleto(request: FastifyRequest): SesionAdmin {
+  const admin = exigirAdmin(request)
+  if (admin.rol === 'lector') {
+    throw new ErrorAutorizacion('Tu cuenta es de solo lectura: no puede exportar ni ver el registro.')
+  }
+  return admin
 }
 
 export function respuestaProblem(

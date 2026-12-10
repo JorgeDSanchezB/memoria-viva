@@ -17,6 +17,9 @@ sesion:
   maxDuracionMs: 3600000     # 1 hora por sesión
   maxTurnos: 120
   inactividadCierreMs: 900000
+  # Tope de respuestas de la persona en un día, sumando todas sus sesiones.
+  # 0 = sin tope (lo normal). Solo hace falta si aparece abuso.
+  maxTurnosPorDia: 0
 
 fotos:
   maxBytes: 5242880          # 5 MiB por foto

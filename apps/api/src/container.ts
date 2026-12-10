@@ -42,6 +42,7 @@ import { ServicioDatos } from './services/datos.js'
 import { ServicioRetencion } from './services/retencion.js'
 import { ServicioBloqueoLogin } from './services/bloqueo-login.js'
 import { ServicioAuditoria } from './services/auditoria.js'
+import { ServicioFamilia } from './services/familia.js'
 import { ContadoresMemoria } from './adapters/contadores/memoria.js'
 import { ContadoresRedis } from './adapters/contadores/redis.js'
 
@@ -66,6 +67,7 @@ export interface Contenedor {
   retencion: ServicioRetencion
   bloqueoLogin: ServicioBloqueoLogin
   auditoria: ServicioAuditoria
+  familia: ServicioFamilia
   contadores: AlmacenContadores
   /** Cliente Redis cuando los contadores son compartidos; null en un solo proceso. */
   redis: Redis | null
@@ -200,6 +202,7 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
   const datos = new ServicioDatos(repos, config, almacen)
   const retencion = new ServicioRetencion(repos, config, almacen)
   const auditoria = new ServicioAuditoria(repos)
+  const familia = new ServicioFamilia(repos)
 
   // Contadores de abuso: memoria con un solo proceso, Redis con varias
   // instancias (los límites por minuto usan el mismo cliente).
@@ -250,6 +253,7 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
     retencion,
     bloqueoLogin,
     auditoria,
+    familia,
     contadores,
     redis,
     cerrar: async () => {

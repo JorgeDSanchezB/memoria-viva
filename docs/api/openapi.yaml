@@ -95,6 +95,16 @@ components:
         fechaNacimiento: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
 
+    Familiar:
+      type: object
+      description: Cuenta con acceso al panel. Nunca incluye el hash de la contraseña.
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [admin, editor, lector] }
+        createdAt: { type: string, format: date-time }
+
     AlcanceConsentimiento:
       type: object
       required: [conversacionIA, audioAlmacenado, exportacionFamiliar]
@@ -275,6 +285,55 @@ paths:
             Límite por minuto superado, o cuenta o IP bloqueadas por fallos
             seguidos. Incluye `Retry-After` en segundos.
           $ref: '#/components/responses/Problema'
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Cierra la sesión del panel y borra la cookie.
+      description: |
+        La cookie `HttpOnly` se invalida en el navegador (`Max-Age=0`). El token
+        en sí no se puede revocar: es sin estado y caduca solo.
+      responses:
+        '200':
+          description: Sesión cerrada.
+
+  /api/v1/ella/enlace:
+    post:
+      tags: [Ella]
+      summary: Canjea el enlace del móvil (`?t=`) por una cookie HttpOnly.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 16, maxLength: 512 }
+      responses:
+        '200':
+          description: |
+            Persona del enlace y caducidad. La respuesta deja la cookie
+            `mv_dispositivo` con la vida que le quede al enlace.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  persona:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      nombre: { type: string }
+                  expiresAt: { type: string, format: date-time, nullable: true }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '429': { $ref: '#/components/responses/Problema' }
+    delete:
+      tags: [Ella]
+      summary: Desvincula este navegador del enlace (borra la cookie del móvil).
+      responses:
+        '200':
+          description: Desvinculado.
 
   /api/v1/ella/config:
     get:
@@ -770,6 +829,82 @@ paths:
                   siguienteCursor: { type: string, nullable: true }
                   tieneMas: { type: boolean }
         '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/familiares:
+    get:
+      tags: [Admin]
+      summary: Quién tiene acceso al panel.
+      security: [{ adminBearer: [] }]
+      parameters:
+        - { $ref: '#/components/parameters/Limit' }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: Página de cuentas familiares (sin hash de contraseña).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Familiar' }
+                  siguienteCursor: { type: string, nullable: true }
+                  tieneMas: { type: boolean }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+    post:
+      tags: [Admin]
+      summary: Da acceso a otro familiar con una contraseña temporal.
+      description: |
+        La contraseña temporal se devuelve una sola vez y no se puede
+        recuperar; quien la recibe la cambia al entrar. Un `lector` ve el panel
+        pero no cambia nada ni exporta.
+      security: [{ adminBearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, email, rol]
+              properties:
+                nombre: { type: string, minLength: 2, maxLength: 80 }
+                email: { type: string, format: email }
+                rol: { type: string, enum: [admin, editor, lector] }
+      responses:
+        '201':
+          description: Cuenta creada y contraseña temporal.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  familiar: { $ref: '#/components/schemas/Familiar' }
+                  passwordTemporal: { type: string }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '409': { $ref: '#/components/responses/Problema' }
+
+  /api/v1/admin/familiares/{id}:
+    delete:
+      tags: [Admin]
+      summary: Quita el acceso a un familiar.
+      description: |
+        Nadie puede quitarse su propio acceso y no se puede borrar al último
+        administrador (`409`).
+      security: [{ adminBearer: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Acceso retirado.
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/Problema' }
+        '404': { $ref: '#/components/responses/Problema' }
+        '409': { $ref: '#/components/responses/Problema' }
 
   /api/v1/admin/personas/{id}:
     delete:

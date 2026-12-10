@@ -71,11 +71,13 @@ El loop hizo **4 rondas**. Cada rechazo devolvió el trabajo a la fase correspon
 | Límites configurados y validados | `config/limits.yaml`, `src/config/limits.ts`, `test/config.test.ts` |
 | Consentimiento explícito, revocable y auditado | `test/consentimiento.test.ts` (bloqueo, exportación, borrado) y campos de auditoría |
 | Sin placeholders ni TODO | auditoría estática del repositorio |
-| ADRs con problema/coste/alternativa | `docs/decisions/001` a `016` |
+| ADRs con problema/coste/alternativa | `docs/decisions/001` a `018` |
 | Blindaje anti-abuso: CSP con nonce, cabeceras, límites por ruta, bloqueo progresivo de login, origen de confianza y topes de tamaño | `test/blindaje.test.ts` (10 casos) y `e2e/seguridad.spec.ts` (2 casos) |
 | Service worker y PWA: precache de la shell, sin cachear la API y sin red sigue abriéndose | `e2e/service-worker.spec.ts` (2 casos) |
 | Trazabilidad del panel: quién exportó, borró o cambió qué, con rastro que sobrevive al borrado | `test/auditoria.test.ts` (3 casos) y `e2e/admin.ajustes.spec.ts` (actividad visible) |
 | Enlaces de dispositivo con caducidad y fecha visible en Ajustes | `test/dispositivo-caducidad.test.ts` (3 casos) y `e2e/admin.ajustes.spec.ts` |
+| Sesión en cookie `HttpOnly` con CSRF por origen y caducidad por inactividad | `test/sesion-cookie.test.ts` (5 casos), `e2e/seguridad.spec.ts` y `e2e/ella.flujos.spec.ts` |
+| Acceso de solo lectura, alta de cuentas con contraseña temporal, token de primer registro y tope diario opcional | `test/familia-lector.test.ts`, `test/registro-token.test.ts`, `test/tope-diario.test.ts` y `e2e/solo-lectura.spec.ts` |
 | Límites y bloqueo de login compartidos entre instancias con Redis | `test/contadores-redis.test.ts` (4 casos, con doble del cliente) |
 
 ## Puntos no verificados y cómo reproducirlos

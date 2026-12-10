@@ -23,6 +23,13 @@ export const cambioPasswordSchema = z.object({
   passwordNueva: z.string().min(10).max(200)
 })
 
+/** Alta de otro familiar con acceso al panel. */
+export const familiarCrearSchema = z.object({
+  nombre: z.string().trim().min(2).max(80),
+  email: z.string().email().max(200),
+  rol: z.enum(['admin', 'editor', 'lector'])
+})
+
 export const alcanceSchema = z.object({
   conversacionIA: z.boolean(),
   audioAlmacenado: z.boolean(),

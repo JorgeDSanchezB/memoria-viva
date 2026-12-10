@@ -10,7 +10,8 @@ export const limitesSchema = z.object({
   sesion: z.object({
     maxDuracionMs: z.number().int().positive(),
     maxTurnos: z.number().int().positive(),
-    inactividadCierreMs: z.number().int().positive()
+    inactividadCierreMs: z.number().int().positive(),
+    maxTurnosPorDia: z.number().int().min(0)
   }),
   fotos: z.object({
     maxBytes: z.number().int().positive(),

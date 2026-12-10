@@ -13,6 +13,7 @@ import type {
   Recuerdo,
   RegistroAuditoria,
   Repositorios,
+  RolFamiliar,
   SesionEntrevista,
   TokenDispositivo,
   Turno
@@ -63,16 +64,21 @@ export class PrismaClientRepositorios implements Repositorios {
   }
 }
 
-function whereCursor(cursor: string | null | undefined): Prisma.PersonaWhereInput {
+/**
+ * Filtro de cursor por `createdAt|id`, común a todos los listados. Se declara
+ * con la forma mínima (no con el tipo de un modelo concreto) para que sirva a
+ * cualquier `WhereInput` de Prisma.
+ */
+type FiltroCursor = {
+  OR?: Array<{ createdAt: { lt: Date } } | { createdAt: Date; id: { lt: string } }>
+}
+
+function whereCursor(cursor: string | null | undefined): FiltroCursor {
   if (!cursor) return {}
   const c = decodificarCursor(cursor)
   const fecha = new Date(c.createdAt)
   return {
-    AND: [
-      {
-        OR: [{ createdAt: { lt: fecha } }, { createdAt: fecha, id: { lt: c.id } }]
-      }
-    ]
+    OR: [{ createdAt: { lt: fecha } }, { createdAt: fecha, id: { lt: c.id } }]
   }
 }
 
@@ -246,6 +252,16 @@ class PersonasPrisma {
   }
 }
 
+const selectFamiliar = {
+  id: true,
+  nombre: true,
+  email: true,
+  passwordHash: true,
+  rol: true,
+  createdAt: true,
+  updatedAt: true
+} satisfies Prisma.FamiliarSelect
+
 class FamiliaresPrisma {
   constructor(private readonly db: PrismaClient) {}
 
@@ -270,6 +286,29 @@ class FamiliaresPrisma {
 
   async contar(): Promise<number> {
     return this.db.familiar.count()
+  }
+
+  async contarPorRol(rol: RolFamiliar): Promise<number> {
+    return this.db.familiar.count({ where: { rol } })
+  }
+
+  async listar(filtro: FiltroPaginacion): Promise<Pagina<Familiar>> {
+    const filas = await this.db.familiar.findMany({
+      where: whereCursor(filtro.cursor),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: filtro.limit + 1,
+      select: selectFamiliar
+    })
+    return aPagina(filas, filtro.limit)
+  }
+
+  async borrar(id: string): Promise<boolean> {
+    try {
+      await this.db.familiar.delete({ where: { id } })
+      return true
+    } catch {
+      return false
+    }
   }
 
   async actualizarPassword(id: string, passwordHash: string): Promise<boolean> {
@@ -589,6 +628,12 @@ class TurnosPrisma {
 
   async contarPorSesion(sesionId: string): Promise<number> {
     return this.db.turno.count({ where: { sesionId } })
+  }
+
+  async contarPorPersonaDesde(personaId: string, desde: Date): Promise<number> {
+    return this.db.turno.count({
+      where: { rol: 'usuaria', createdAt: { gte: desde }, sesion: { personaId } }
+    })
   }
 }
 

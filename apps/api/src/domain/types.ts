@@ -21,9 +21,15 @@ export interface Familiar extends IEntity {
   nombre: string
   email: string
   passwordHash: string
-  rol: 'admin' | 'editor'
+  rol: RolFamiliar
   updatedAt: Date
 }
+
+/**
+ * Roles de la familia. `lector` ve el panel y el libro, pero no cambia nada ni
+ * exporta: es la forma de dar acceso a quien solo quiere mirar.
+ */
+export type RolFamiliar = 'admin' | 'editor' | 'lector'
 
 export interface AlcanceConsentimiento {
   conversacionIA: boolean

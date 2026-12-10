@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { api } from '../../lib/api'
+import { useSesion } from '../../lib/sesion'
 import { SelectorPersona } from './SelectorPersona'
 
 const enlaces = [
@@ -14,14 +14,24 @@ const enlaces = [
 ]
 
 export function NavAdmin() {
-  const router = useRouter()
+  const { familiar, soloLectura } = useSesion()
   return (
     <header className="border-b border-stone-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
         <Link href="/admin" className="text-[20px] font-bold text-teal">
           Memoria Viva
         </Link>
-        <SelectorPersona />
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectorPersona />
+          {soloLectura ? (
+            <span
+              className="rounded-full bg-stone-100 px-3 py-1 text-[15px] font-semibold text-stone-700"
+              title={`Sesión de ${familiar?.email ?? 'un familiar'} con permiso de solo lectura`}
+            >
+              Solo lectura
+            </span>
+          ) : null}
+        </div>
         <nav aria-label="Panel de familia" className="flex flex-wrap gap-2">
           {enlaces.map((enlace) => (
             <Link
@@ -36,10 +46,11 @@ export function NavAdmin() {
             type="button"
             className="min-h-[48px] rounded-xl px-3 text-[17px] font-semibold text-error hover:bg-red-50"
             onClick={() => {
-              // El servidor borra la cookie: no queda sesión en el navegador.
+              // El servidor borra la cookie. Se navega de cero para que la
+              // interfaz no recuerde el rol de la sesión anterior.
               void api('/api/v1/auth/logout', { metodo: 'POST' })
                 .catch(() => undefined)
-                .finally(() => router.push('/admin/login'))
+                .finally(() => window.location.assign('/admin/login'))
             }}
           >
             Salir

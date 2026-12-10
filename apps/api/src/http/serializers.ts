@@ -2,6 +2,7 @@ import type {
   AlertaBienestar,
   Capitulo,
   Consentimiento,
+  Familiar,
   Libro,
   Persona,
   Recuerdo,
@@ -145,5 +146,16 @@ export function auditoriaDTO(r: RegistroAuditoria) {
     detalle: r.detalle,
     ip: r.ip,
     createdAt: r.createdAt.toISOString()
+  }
+}
+
+/** Nunca incluye el hash de la contraseña. */
+export function familiarDTO(f: Familiar) {
+  return {
+    id: f.id,
+    nombre: f.nombre,
+    email: f.email,
+    rol: f.rol,
+    createdAt: f.createdAt.toISOString()
   }
 }

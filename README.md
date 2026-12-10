@@ -190,6 +190,32 @@ completo está en `docs/amenazas.md`.
 - Con una sola instancia de API los contadores de límites y bloqueo viven en
   memoria. Con varias, pon `CONTADORES_MODE=redis` y `REDIS_URL` para que todas
   cuenten lo mismo (ver ADR 016).
+- El acceso se reparte por cuentas. En **Ajustes → Personas con acceso** se crea
+  otra cuenta con una contraseña temporal que se muestra una sola vez. El rol
+  «Solo lectura» ve el panel y el libro, pero no cambia nada, no exporta y no ve
+  la auditoría (ADR 018).
+- El alta de la primera familia exige `REGISTRO_TOKEN` (cabecera
+  `x-registro-token`). En producción el arranque se niega sin él: sin token,
+  quien llegue antes a una API recién publicada puede reclamar la cuenta.
+- El tope diario por persona (`sesion.maxTurnosPorDia`) viene apagado (`0`). Si
+  aparece abuso, se enciende en `config/limits.yaml`.
+
+### 12. Antes de enseñarlo a la familia
+
+Checklist mínimo de un despliegue real:
+
+1. `NODE_ENV=production` en `.env`. Activa las guardas: rechaza las credenciales
+   de demostración, exige `REGISTRO_TOKEN` y pone `Secure` en la cookie.
+2. `JWT_SECRET` aleatorio de 32 caracteres o más y `REGISTRO_TOKEN` propio.
+3. `ADMIN_DEMO_PASSWORD` y `DEVICE_DEMO_TOKEN` distintos de los de ejemplo (si
+   usas el seed de demostración; en producción con `IA_MODE=real` no se siembra).
+4. HTTPS delante de la web: la cookie de sesión va con `Secure` y el proxy debe
+   conservar el anfitrión público.
+5. Registrar a la familia con el token **antes** de publicar el servicio, y no
+   publicarlo hasta haber ejecutado `docker compose up --build` y las
+   migraciones contra el PostgreSQL real.
+6. `npm run config:validate` y una conversación de prueba de punta a punta,
+   incluida la apertura del enlace del móvil en un teléfono real.
 
 ## Solución de problemas
 

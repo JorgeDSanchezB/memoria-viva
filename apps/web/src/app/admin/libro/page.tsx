@@ -7,6 +7,7 @@ import { useCarga } from '../../../lib/useCarga'
 import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
 import { Estado, Tarjeta } from '../../../components/atoms/Tarjeta'
+import { useSesion } from '../../../lib/sesion'
 import { Boton } from '../../../components/atoms/Boton'
 
 interface RespuestaLibro {
@@ -15,6 +16,7 @@ interface RespuestaLibro {
 }
 
 export default function PaginaLibro() {
+  const { soloLectura } = useSesion()
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [generando, setGenerando] = useState(false)
 
@@ -108,18 +110,22 @@ export default function PaginaLibro() {
                         : 'Genera el libro a partir de los recuerdos validados.'}
                     </p>
                   </div>
-                  <Boton variante="primario" onClick={() => void generar()} disabled={generando}>
-                    {generando ? 'Generando…' : 'Generar libro'}
-                  </Boton>
+                  {!soloLectura ? (
+                    <Boton variante="primario" onClick={() => void generar()} disabled={generando}>
+                      {generando ? 'Generando…' : 'Generar libro'}
+                    </Boton>
+                  ) : null}
                 </div>
               </Tarjeta>
 
               {carga.datos.libro ? (
                 <>
-                  <div className="flex flex-wrap gap-2">
-                    <Boton onClick={() => void exportar('html')}>Exportar HTML</Boton>
-                    <Boton onClick={() => void exportar('pdf')}>Exportar PDF</Boton>
-                  </div>
+                  {!soloLectura ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Boton onClick={() => void exportar('html')}>Exportar HTML</Boton>
+                      <Boton onClick={() => void exportar('pdf')}>Exportar PDF</Boton>
+                    </div>
+                  ) : null}
                   <Tarjeta>
                     <h2 className="text-[22px] font-bold">Capítulos</h2>
                     {carga.datos.capitulos.length === 0 ? (
