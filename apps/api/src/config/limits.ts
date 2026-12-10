@@ -63,7 +63,29 @@ export const limitesSchema = z.object({
     rateLimitGeneralPerMin: z.number().int().positive(),
     rateLimitTurnosPerMin: z.number().int().positive(),
     rateLimitLoginPerMin: z.number().int().positive(),
-    maxTamanoBodyJson: z.number().int().positive()
+    rateLimitRegistroPerMin: z.number().int().positive(),
+    rateLimitSubidasPerMin: z.number().int().positive(),
+    maxTamanoBodyJson: z.number().int().positive(),
+    holguraMultipartBytes: z.number().int().min(0),
+    loginIntentosFallidos: z.number().int().min(0),
+    loginBloqueoMs: z.number().int().min(0),
+    loginVentanaMs: z.number().int().min(0),
+    origenesPermitidos: z.array(z.string().url()),
+    cabeceras: z.object({
+      hstsMaxAgeSegundos: z.number().int().min(0),
+      referrerPolicy: z.enum([
+        'no-referrer',
+        'no-referrer-when-downgrade',
+        'same-origin',
+        'origin',
+        'strict-origin',
+        'origin-when-cross-origin',
+        'strict-origin-when-cross-origin',
+        'unsafe-url'
+      ]),
+      permissionsPolicy: z.record(z.string(), z.array(z.string())),
+      contentSecurityPolicy: z.array(z.string().min(1)).min(1)
+    })
   })
 })
 

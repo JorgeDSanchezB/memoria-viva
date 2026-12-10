@@ -17,3 +17,5 @@ Cada ADR sigue la estructura: problema, decisión, coste, alternativa descartada
 | [011](011-extension-atributos-y-tipos.md) | Extensión de atributos y tipos de recuerdo |
 | [012](012-paginacion-cursor.md) | Paginación por cursor y virtualización |
 | [013](013-pruebas-sin-docker.md) | Pruebas de integración sin Docker en este entorno |
+| [014](014-blindaje-antiabuso.md) | Blindaje anti-abuso: CSP con nonce, límites por ruta y bloqueo de login |
+| [015](015-jwt-en-localstorage.md) | El JWT del panel sigue en `localStorage`, con CSP y sin puntos de inyección |

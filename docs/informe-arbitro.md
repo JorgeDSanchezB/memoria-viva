@@ -71,7 +71,9 @@ El loop hizo **4 rondas**. Cada rechazo devolvió el trabajo a la fase correspon
 | Límites configurados y validados | `config/limits.yaml`, `src/config/limits.ts`, `test/config.test.ts` |
 | Consentimiento explícito, revocable y auditado | `test/consentimiento.test.ts` (bloqueo, exportación, borrado) y campos de auditoría |
 | Sin placeholders ni TODO | auditoría estática del repositorio |
-| ADRs con problema/coste/alternativa | `docs/decisions/001` a `013` |
+| ADRs con problema/coste/alternativa | `docs/decisions/001` a `015` |
+| Blindaje anti-abuso: CSP con nonce, cabeceras, límites por ruta, bloqueo progresivo de login, origen de confianza y topes de tamaño | `test/blindaje.test.ts` (10 casos) y `e2e/seguridad.spec.ts` (2 casos) |
+| Service worker y PWA: precache de la shell, sin cachear la API y sin red sigue abriéndose | `e2e/service-worker.spec.ts` (2 casos) |
 
 ## Puntos no verificados y cómo reproducirlos
 

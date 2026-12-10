@@ -15,6 +15,13 @@ export const viewport: Viewport = {
   initialScale: 1
 }
 
+/**
+ * Las páginas se renderizan por petición para que Next pueda poner en cada
+ * script el nonce de la CSP que genera el middleware. Con HTML prerenderizado
+ * el nonce no existe al construir y todos los scripts quedarían bloqueados.
+ */
+export const dynamic = 'force-dynamic'
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es">

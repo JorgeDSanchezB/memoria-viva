@@ -159,12 +159,30 @@ Con `retencion.audioDias: 0` la purga queda desactivada.
 - Audio: copia el volumen `audio-local` o el bucket S3 `memoria-viva-audio`.
 - Redis: la cola es reconstruible; no contiene datos de negocio.
 
+### 11. Seguridad y bloqueo de abuso
+
+Las cabeceras (CSP con nonce, HSTS, `X-Content-Type-Options`, `Referrer-Policy` y
+`Permissions-Policy`), los límites por ruta y el bloqueo de inicio de sesión se
+configuran en `config/limits.yaml`, dentro de `seguridad`. El modelo de amenazas
+completo está en `docs/amenazas.md`.
+
+- Tras `seguridad.loginIntentosFallidos` fallos seguidos, la cuenta y la IP
+  quedan bloqueadas `seguridad.loginBloqueoMs` (15 minutos por defecto). Con `0`
+  el bloqueo progresivo se desactiva.
+- Las peticiones del panel que cambian estado con un `Origin` o `Referer` ajenos
+  reciben `403`. Si la web y la API viven en hosts distintos detrás de un proxy
+  que no conserve el anfitrión, añade el dominio público a
+  `seguridad.origenesPermitidos`.
+- Las páginas se renderizan por petición para que cada script lleve el nonce de
+  la CSP. Es intencionado y está explicado en el ADR 014.
+
 ## Solución de problemas
 
 - **No se oye la voz**: el navegador debe permitir reproducción y el dispositivo debe tener voces en español. **Repetir** vuelve a leer la pregunta.
 - **No funciona el micrófono**: usa **Escribir**. El reconocimiento de voz depende del navegador (Chrome/Edge/Safari modernos).
 - **El turno queda en «Para revisar»**: la IA no respondió o devolvió contenido inválido. La respuesta de la usuaria está guardada; pulsa **Validar** tras revisar o reintenta la conversación.
-- **429 Too Many Requests**: se ha superado el límite configurado en `config/limits.yaml`. Espera un minuto.
+- **429 Too Many Requests**: se ha superado un límite de `config/limits.yaml`, o la cuenta o la IP están bloqueadas por fallos de inicio de sesión seguidos. La respuesta trae `Retry-After` en segundos.
+- **403 al guardar desde el panel**: el origen de la petición no es de confianza. Añade el dominio a `seguridad.origenesPermitidos` en `config/limits.yaml`.
 - **Modo demo**: es el comportamiento esperado sin credenciales. El aviso «Modo demo» siempre está visible.
 
 ## Estructura
@@ -176,6 +194,7 @@ packages/shared contratos Zod y tipos compartidos
 config          límites, preguntas, tipos, alertas y esquema JSON
 docs/decisions  decisiones de arquitectura (ADR)
 docs/api        contrato OpenAPI
+docs/amenazas.md modelo de amenazas y cabos sueltos conocidos
 ```
 
 ## Convenciones

@@ -38,6 +38,7 @@ import { ServicioRecuerdos } from './services/recuerdos.js'
 import { ServicioLibro } from './services/libro.js'
 import { ServicioDatos } from './services/datos.js'
 import { ServicioRetencion } from './services/retencion.js'
+import { ServicioBloqueoLogin } from './services/bloqueo-login.js'
 
 export interface Contenedor {
   env: Env
@@ -58,6 +59,7 @@ export interface Contenedor {
   libro: ServicioLibro
   datos: ServicioDatos
   retencion: ServicioRetencion
+  bloqueoLogin: ServicioBloqueoLogin
   cerrar: () => Promise<void>
 }
 
@@ -183,6 +185,11 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
   const sesiones = new ServicioSesiones(repos, config, almacen, cola, consentimiento)
   const datos = new ServicioDatos(repos, config, almacen)
   const retencion = new ServicioRetencion(repos, config, almacen)
+  const bloqueoLogin = new ServicioBloqueoLogin({
+    intentosFallidos: config.limites.seguridad.loginIntentosFallidos,
+    bloqueoMs: config.limites.seguridad.loginBloqueoMs,
+    ventanaMs: config.limites.seguridad.loginVentanaMs
+  })
 
   return {
     env,
@@ -203,6 +210,7 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
     libro,
     datos,
     retencion,
+    bloqueoLogin,
     cerrar: async () => {
       await cola?.cerrar()
       if (prisma) await prisma.$disconnect()

@@ -71,7 +71,41 @@ tts:
   pitch: 1
 
 seguridad:
+  # Límites por ruta, además del global.
   rateLimitGeneralPerMin: 120
   rateLimitTurnosPerMin: 20
   rateLimitLoginPerMin: 5
+  rateLimitRegistroPerMin: 3
+  rateLimitSubidasPerMin: 10
   maxTamanoBodyJson: 262144
+  # Holgura sobre el tope de archivo al rechazar por content-length: el
+  # envoltorio multipart ocupa unos bytes de más.
+  holguraMultipartBytes: 65536
+
+  # Bloqueo progresivo de inicio de sesión: tras N fallos de la misma cuenta o
+  # de la misma IP se rechaza durante loginBloqueoMs, aunque no se supere el
+  # límite por minuto. 0 desactiva el bloqueo.
+  loginIntentosFallidos: 5
+  loginBloqueoMs: 900000
+  loginVentanaMs: 900000
+
+  # Orígenes de confianza además del propio, por si la web y la API viven en
+  # hosts distintos y no llega x-forwarded-host.
+  origenesPermitidos: []
+
+  cabeceras:
+    hstsMaxAgeSegundos: 15552000
+    referrerPolicy: no-referrer
+    # La API no necesita cámara, ubicación ni micrófono: el micrófono solo lo
+    # usa el navegador en /ella, y esa cabecera la pone el middleware de Next.
+    permissionsPolicy:
+      camera: []
+      geolocation: []
+      microphone: []
+    # La API solo devuelve JSON y binarios: no necesita cargar nada.
+    contentSecurityPolicy:
+      - "default-src 'none'"
+      - "base-uri 'none'"
+      - "form-action 'none'"
+      - "frame-ancestors 'none'"
+

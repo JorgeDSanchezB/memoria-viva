@@ -1,12 +1,12 @@
 import Fastify from 'fastify'
 import type { FastifyInstance } from 'fastify'
-import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
 import multipart from '@fastify/multipart'
 import { ZodError } from 'zod'
 import type { Contenedor } from '../container.js'
 import { ErrorDominio } from '../domain/errors.js'
 import { registrarAuth } from './plugins/auth.js'
+import { registrarSeguridad } from './plugins/seguridad.js'
 import { rutasAuth } from './routes/auth.js'
 import { rutasPersonas } from './routes/personas.js'
 import { rutasRecuerdos } from './routes/recuerdos.js'
@@ -22,9 +22,7 @@ export async function construirApp(contenedor: Contenedor): Promise<FastifyInsta
     bodyLimit: contenedor.config.limites.seguridad.maxTamanoBodyJson
   })
 
-  await app.register(helmet, {
-    contentSecurityPolicy: false
-  })
+  await registrarSeguridad(app, contenedor.config.limites)
   await app.register(rateLimit, {
     global: true,
     max: contenedor.config.limites.seguridad.rateLimitGeneralPerMin,

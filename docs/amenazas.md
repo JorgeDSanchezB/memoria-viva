@@ -1,0 +1,157 @@
+# Modelo de amenazas
+
+Qué protege Memoria Viva, de quién y con qué. Escrito para poder discutirlo con
+la familia antes de darle acceso a nada. Cada control indica cómo se comprueba.
+
+## Qué se protege
+
+| Activo | Por qué importa | Dónde vive |
+| --- | --- | --- |
+| Audio bruto de la voz | Es la voz de una persona mayor, irrepetible | Disco local o S3 (`/data/audio`), nunca en un tercero |
+| Transcripciones y recuerdos | Su historia de vida, con nombres y lugares reales | PostgreSQL (JSONB) o repositorio en memoria |
+| Fotos de familia | Imágenes de personas identificables | Disco local o S3 (`/data/fotos`) |
+| Texto que se envía a la IA | Sale del recinto: es el único dato que viaja | HTTPS al proveedor elegido (ADR 008) |
+| Token del panel (JWT) | Abre todo lo anterior | `localStorage` del navegador de la familia |
+| Enlace de dispositivo (`?t=`) | Abre la conversación de una persona concreta | URL del móvil de esa persona |
+
+## Quién puede atacar
+
+### 1. Un atacante externo (hacker, bot, escáner)
+
+Busca lo de siempre: entrar sin credenciales, sacar datos, tumbar el servicio.
+
+**Controles**
+
+- Sin consentimiento activo no hay sesiones ni texto hacia la IA (regla 6 del
+  proyecto). Revocar corta los turnos siguientes.
+- El audio y las fotos nunca salen del sistema y solo se sirven con JWT de
+  familia o con el enlace de la persona dueña. Un enlace de una persona que pide
+  el audio de otra recibe el mismo `404` que si no existiera: no puede distinguir
+  qué grabaciones hay. *(prueba: `blindaje.test.ts`, «audio y fotos: sin
+  filtraciones entre personas»)*
+- Las referencias son UUID aleatorios (`<uuid>.webm`, `<uuid>.<ext>`), no
+  correlativos, así que no se pueden adivinar. El adaptador local rechaza
+  cualquier referencia con `/` o `..`.
+- Fuerza bruta: además del límite por minuto, el bloqueo progresivo cierra la
+  cuenta o la IP tras varios fallos seguidos. *(prueba: `blindaje.test.ts`,
+  «bloqueo progresivo de inicio de sesión»)*
+- Límites por ruta: inicio de sesión, alta de familia y subidas tienen su propio
+  tope, más estrecho que el global. *(config: `seguridad.*PerMin`)*
+- Antes de leer el cuerpo se compara `content-length` con el tope de la ruta: una
+  petición de gigabytes se corta sin consumir memoria. *(prueba:
+  `blindaje.test.ts`, «topes de tamaño por ruta»)*
+- Las peticiones que cambian estado con un `Origin` o `Referer` ajenos se
+  rechazan con `403`. *(prueba: `blindaje.test.ts`, «origen de confianza…»)*
+- CSP con nonce por petición en las páginas: `script-src 'self' 'nonce-…'`, sin
+  `unsafe-inline`. La API responde con `default-src 'none'`. *(pruebas:
+  `seguridad.spec.ts` y `blindaje.test.ts`)*
+- HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY` y `Permissions-Policy` (micrófono solo en `/ella`).
+  *(pruebas: `seguridad.spec.ts`, «el micrófono solo se permite donde se graba»)*
+
+**Lo que queda abierto**
+
+- No hay defensa de red: sin proxy inverso, sin WAF y sin límite de conexiones,
+  un ataque volumétrico tumba el servicio. Eso se resuelve delante, no aquí.
+- Los contadores de límite y de bloqueo viven en memoria del proceso: reiniciar
+  la API los borra y no se comparten entre instancias. Con un solo contenedor
+  basta; con varios hace falta Redis.
+- Los enlaces de dispositivo no caducan solos (`expiresAt: null`): si alguien
+  copia la URL del móvil, la conserva hasta que la familia lo revoque. Conviene
+  añadir caducidad y mostrarla en Ajustes.
+- El registro inicial está abierto hasta que existe la primera familia. Con la
+  API expuesta a internet antes del primer arranque, cualquiera puede reclamar
+  la cuenta. Hay que registrar a la familia antes de publicar el servicio.
+
+### 2. Un troll (busca ruido, no datos)
+
+Prueba a llenar la conversación de basura, provocar alertas falsas o dejar el
+panel inservible.
+
+**Controles**
+
+- Tope de turnos por sesión (`sesion.maxTurnos`) y de duración
+  (`sesion.maxDuracionMs`), con cierre por inactividad.
+- Límite por minuto en los turnos y en las subidas.
+- Las alertas se guardan con su sesión y se pueden resolver una a una; un fallo
+  del canal externo no pierde el turno (`ia-fallos.test.ts`).
+- La cuarentena no descarta: un recuerdo inválido queda `requiere_revision` y
+  fuera de los capítulos, así que el ruido no llega al libro.
+
+**Lo que queda abierto**
+
+- Un dispositivo legítimo puede generar hasta el tope de turnos de cada sesión;
+  no hay límite diario por persona. Si aparece abuso, el siguiente paso es un
+  tope por persona y día en `config/limits.yaml`.
+
+### 3. Un usuario abusivo con credenciales propias
+
+Tiene cuenta o enlace, pero hace un uso que perjudica: descarga y publica la
+historia, borra recuerdos por enfado, comparte el enlace con quien no debe.
+
+**Controles**
+
+- Borrar una persona exige escribir `BORRAR <nombre>` exacto.
+- Revocar el consentimiento bloquea turnos nuevos desde ese enlace.
+- Borrar un dispositivo invalida su enlace al instante (`audio.test.ts`).
+- La exportación completa deja el sistema como JSON: es el punto de fuga real, y
+  por eso conviene limitarla a quien administra.
+- Las fotos y el audio no se pueden listar desde fuera: hace falta conocer la
+  referencia o pasar por el panel.
+
+**Lo que queda abierto**
+
+- No hay registro de auditoría: no se guarda qué familiar exportó, borró o
+  cambió qué, ni cuándo. Es la carencia más importante para el mal uso interno.
+- Solo hay dos roles (`admin` y `editor`) y ningún permiso por persona: quien
+  entra al panel ve a todas las personas acompañadas.
+
+### 4. La familia, con acceso legítimo y mal uso
+
+Es el caso más delicado: la misma persona que cuida es la que puede exponer la
+intimidad de la otra, con o sin mala intención (reenviar una foto, leer el libro
+en voz alta, dejar la sesión abierta en un móvil compartido).
+
+**Controles**
+
+- El audio se purga automáticamente a los 365 días
+  (`retencion.audioDias`) y la transcripción se conserva: menos voz cruda
+  guardada sin permiso explícito.
+- El token del panel caduca (`JWT_TTL_HOURS`, 12 por defecto) y se puede cambiar
+  la contraseña desde el panel.
+- `docs/privacidad.md` deja por escrito qué se guarda y qué se envía.
+
+**Lo que queda abierto**
+
+- El JWT vive en `localStorage` (ver ADR 015). En un móvil compartido, quien
+  abra el navegador entra al panel. Cerrar sesión lo borra, pero nadie lo hace.
+- No hay caducidad por inactividad en el panel ni segundo factor.
+- No hay forma de dar acceso de solo lectura a un familiar que solo quiere mirar
+  el libro.
+
+## Decisiones de diseño que sostienen lo anterior
+
+1. Solo se envía a la IA texto transcripto y con consentimiento vigente; el audio
+   bruto no sale nunca (ADR 008).
+2. El panel y la conversación son la misma web en el mismo origen: no hay CORS
+   abierto, así que otro sitio no puede leer las respuestas con un navegador.
+3. La CSP se apoya en un nonce por petición y, para lograrlo, las páginas se
+   renderizan por petición en vez de prerrenderizarse (ADR 014).
+
+## Cómo se comprueba
+
+```bash
+npm test                    # 78 pruebas, incluidas las de blindaje
+npm run test:e2e            # 22 ejecuciones, incluidas CSP y service worker
+npm run config:validate     # límites y cabeceras válidos
+```
+
+Lo que **no** está verificado en este entorno: `docker compose up --build`, la
+migración contra PostgreSQL real y cualquier prueba con el proveedor de IA de
+pago. Ver `docs/informe-arbitro.md` y el traspaso de `AGENTS.md`.
+
+## Revisión
+
+Este documento hay que revisarlo cuando cambie cualquiera de estos puntos: cómo
+se autentica la familia, dónde se guarda el audio, qué se envía a la IA, o si el
+servicio deja de ser un único proceso. Última revisión: 2026-12-09 (fase 8.3).

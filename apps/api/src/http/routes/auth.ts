@@ -2,6 +2,12 @@ import type { FastifyInstance } from 'fastify'
 import type { Contenedor } from '../../container.js'
 import { cambioPasswordSchema, loginSchema, registroSchema } from '../schemas/index.js'
 import { exigirAdmin } from '../plugins/auth.js'
+import { ErrorAutenticacion, ErrorDemasiadasPeticiones } from '../../domain/errors.js'
+
+/** Clave de bloqueo por cuenta: el correo no distingue mayúsculas ni espacios. */
+function claveCuenta(email: string): string {
+  return `cuenta:${email.trim().toLowerCase()}`
+}
 
 export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): Promise<void> {
   const expiraEn = (): string =>
@@ -17,9 +23,37 @@ export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): P
         }
       }
     },
-    async (request) => {
+    async (request, reply) => {
       const datos = loginSchema.parse(request.body)
-      const resultado = await contenedor.auth.login(datos.email, datos.password)
+      const cuenta = claveCuenta(datos.email)
+      const ip = `ip:${request.ip}`
+
+      // Bloqueo progresivo: además del límite por minuto, se cierra la puerta
+      // un rato tras varios fallos seguidos de la misma cuenta o de la misma IP.
+      for (const clave of [cuenta, ip]) {
+        const estado = contenedor.bloqueoLogin.estado(clave)
+        if (estado.bloqueado) {
+          reply.header('retry-after', String(estado.reintentarEnSegundos))
+          throw new ErrorDemasiadasPeticiones(
+            'Demasiados intentos fallidos. Espera unos minutos antes de volver a probar.',
+            estado.reintentarEnSegundos
+          )
+        }
+      }
+
+      let resultado
+      try {
+        resultado = await contenedor.auth.login(datos.email, datos.password)
+      } catch (error) {
+        if (error instanceof ErrorAutenticacion) {
+          contenedor.bloqueoLogin.registrarFallo(cuenta)
+          contenedor.bloqueoLogin.registrarFallo(ip)
+        }
+        throw error
+      }
+      // Un acceso correcto limpia la cuenta; el contador de la IP sigue su
+      // ventana, que es lo que frena a quien prueba muchas cuentas.
+      contenedor.bloqueoLogin.limpiar(cuenta)
       return {
         token: resultado.token,
         familiar: resultado.familiar,
@@ -34,7 +68,7 @@ export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): P
     {
       config: {
         rateLimit: {
-          max: contenedor.config.limites.seguridad.rateLimitLoginPerMin,
+          max: contenedor.config.limites.seguridad.rateLimitRegistroPerMin,
           timeWindow: '1 minute'
         }
       }

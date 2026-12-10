@@ -56,6 +56,20 @@ export class ErrorConflicto extends ErrorDominio {
   }
 }
 
+export class ErrorDemasiadasPeticiones extends ErrorDominio {
+  readonly reintentarEnSegundos: number
+
+  constructor(
+    mensaje: string,
+    reintentarEnSegundos: number,
+    codigo = 'demasiados_intentos'
+  ) {
+    super(codigo, mensaje, 429, { reintentarEnSegundos })
+    this.name = 'ErrorDemasiadasPeticiones'
+    this.reintentarEnSegundos = reintentarEnSegundos
+  }
+}
+
 export class ErrorConfiguracion extends ErrorDominio {
   constructor(mensaje: string) {
     super('configuracion', mensaje, 500)

@@ -6,6 +6,18 @@ info:
     Contrato de la API de Memoria Viva. Todos los listados aceptan `limit` y `cursor`.
     El cursor es opaco (base64url de `createdAt|id`) y nunca debe construirse a mano.
     Los errores usan `application/problem+json` (RFC 7807).
+
+    Blindaje (fase 8.3). Todas las respuestas llevan `Content-Security-Policy`,
+    `Strict-Transport-Security`, `X-Content-Type-Options`, `Referrer-Policy`,
+    `X-Frame-Options` y `Permissions-Policy` (cámara, ubicación y micrófono
+    denegados: el micrófono solo lo usa el navegador en `/ella`). Las peticiones
+    que cambian estado (`POST`, `PUT`, `PATCH`, `DELETE`) se rechazan con `403`
+    si traen un `Origin` o un `Referer` que no es el propio anfitrión ni uno de
+    `seguridad.origenesPermitidos`. Si no traen ninguno de los dos —curl, una
+    tarea interna— pasan. Antes de leer el cuerpo se compara `content-length`
+    con el tope de la ruta y se responde `413` si lo supera. Además del límite
+    por minuto, el inicio de sesión se bloquea un rato tras varios fallos
+    seguidos de la misma cuenta o de la misma IP (`429` con `Retry-After`).
   contact:
     name: Familia Memoria Viva
 servers:
@@ -245,7 +257,12 @@ paths:
                       rol: { type: string }
                   expiraEn: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/NoAutenticado' }
-        '429': { $ref: '#/components/responses/Problema' }
+        '403': { $ref: '#/components/responses/Problema' }
+        '429':
+          description: |
+            Límite por minuto superado, o cuenta o IP bloqueadas por fallos
+            seguidos. Incluye `Retry-After` en segundos.
+          $ref: '#/components/responses/Problema'
 
   /api/v1/ella/config:
     get:
