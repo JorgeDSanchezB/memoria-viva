@@ -106,8 +106,8 @@ docs/amenazas.md          modelo de amenazas
 
 ## Estado de verificación
 
-Última verificación completa: commit `cc243c5` más el trabajo local de auditoría,
-caducidad de enlaces y contadores (verificado antes de commitear).
+Última verificación completa: commit `6454748`. Build, 99 pruebas de API, 24
+ejecuciones E2E y `config:validate` se ejecutaron de verdad antes de ese commit.
 
 - `npm run build`: shared, API y web compilan (Next 16.5.1 con Turbopack).
 - `npm test`: 99 pruebas en 25 archivos, todas pasan.
