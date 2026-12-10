@@ -38,17 +38,41 @@ const SIN_RED = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0E4B33">
 <title>Sin conexión · Memoria Viva</title>
 <style>
-  body { margin: 0; padding: 2rem; background: #FBF7F0; color: #1C1917;
-         font-family: system-ui, sans-serif; font-size: 24px; line-height: 1.5; }
-  h1 { font-size: 32px; color: #0F5132; }
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; display: flex; align-items: center;
+         justify-content: center; padding: 24px; background-color: #FAF5EC;
+         background-image: radial-gradient(rgba(27,26,21,.02) 1px, transparent 1px);
+         background-size: 32px 32px; color: #1B1A15;
+         font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+         font-size: 24px; line-height: 1.45; }
+  main { width: 100%; max-width: 30rem; background: #FFFCF6;
+         border: 1px solid #E3D9C8; border-radius: 22px; padding: 28px;
+         box-shadow: 0 1px 2px rgba(27,26,21,.04), 0 8px 24px -12px rgba(27,26,21,.18); }
+  .ojo { font-size: 13px; font-weight: 700; letter-spacing: .16em;
+         text-transform: uppercase; color: #4A463C; margin: 0 0 6px; }
+  h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500;
+       font-size: 34px; line-height: 1.1; margin: 0 0 16px; color: #1B1A15; }
+  p { margin: 0 0 12px; color: #4A463C; }
+  .nota { color: #4A463C; font-size: 22px; }
+  a { display: inline-flex; align-items: center; justify-content: center;
+      min-height: 64px; margin-top: 12px; padding: 0 24px; border-radius: 18px;
+      background: #0E4B33; color: #FFFCF6; font-weight: 700; font-size: 24px;
+      text-decoration: none; }
+  a:focus-visible { outline: 3px solid #A8451F; outline-offset: 3px; }
 </style>
 </head>
 <body>
-<h1>Sin conexión</h1>
-<p>No se pudo cargar esta página. Comprueba la conexión y vuelve a intentarlo.</p>
-<p>La conversación y los recuerdos siguen guardados.</p>
+<main>
+  <p class="ojo">Memoria Viva</p>
+  <h1>Sin conexión</h1>
+  <p>No hemos podido cargar esta página porque el móvil no tiene internet ahora mismo.</p>
+  <p class="nota">Lo que ya estaba guardado no se ha perdido.</p>
+  <a href="/ella">Volver a intentar</a>
+</main>
 </body>
 </html>`
 

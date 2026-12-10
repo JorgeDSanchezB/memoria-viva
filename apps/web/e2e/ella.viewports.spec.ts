@@ -79,10 +79,20 @@ for (const viewport of viewports) {
     const demo = page.getByText('Modo demo')
     await expect(demo).toBeVisible()
 
-    const scrollInterno = await page.evaluate(
-      () => document.documentElement.scrollHeight <= window.innerHeight + 2
-    )
-    expect(scrollInterno).toBe(true)
+    // No se exige que la página quepa sin scroll: a zoom 200 % o con texto
+    // ampliado debe poder recorrerse. Lo que no vale es recortar contenido.
+    const alcanzable = await page.evaluate(() => {
+      const boton = document.querySelector('[data-accion-primaria]')
+      if (!boton) return false
+      boton.scrollIntoView({ block: 'center' })
+      const caja = boton.getBoundingClientRect()
+      return (
+        caja.top >= -1 &&
+        caja.bottom <= window.innerHeight + 1 &&
+        document.documentElement.scrollWidth <= window.innerWidth + 1
+      )
+    })
+    expect(alcanzable).toBe(true)
   })
 }
 

@@ -4,7 +4,15 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { api, ApiError } from '../../../lib/api'
 import { Boton } from '../../../components/atoms/Boton'
+import { Etiqueta, Tarjeta } from '../../../components/atoms/Tarjeta'
+import { Icono } from '../../../components/atoms/Icono'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
+
+const ETIQUETA_ROL: Record<string, string> = {
+  admin: 'Administra',
+  editor: 'Edita',
+  lector: 'Solo lectura'
+}
 
 interface Sesion {
   familiarId: string
@@ -59,73 +67,117 @@ export default function PaginaCuenta() {
   return (
     <>
       <NavAdmin />
-      <main className="mx-auto max-w-md space-y-6 px-4 py-6">
-        <h1 className="text-[32px] font-bold">Tu cuenta</h1>
-        {familiar ? (
-          <p className="text-[18px] text-stone-700">
-            {familiar.nombre} · {familiar.email} · {familiar.rol}
+      <main id="contenido" className="mx-auto max-w-2xl px-4 pb-16 pt-8">
+        <header className="mb-6">
+          <p className="eyebrow">Tu acceso</p>
+          <h1 className="titulo-display mt-1 text-[38px] sm:text-[44px]">Tu cuenta</h1>
+          <p className="prosa mt-2">
+            Aquí ves con qué cuenta has entrado y puedes cambiar la contraseña cuando quieras.
           </p>
+        </header>
+
+        {familiar ? (
+          <Tarjeta variante="destacada" className="mb-6">
+            <dl className="grid gap-4 sm:grid-cols-3">
+              <div>
+                <dt className="text-[15px] font-bold uppercase tracking-[0.12em] text-tintaSuave">
+                  Nombre
+                </dt>
+                <dd className="mt-1 text-[18px] font-bold text-tinta">{familiar.nombre}</dd>
+              </div>
+              <div>
+                <dt className="text-[15px] font-bold uppercase tracking-[0.12em] text-tintaSuave">
+                  Correo
+                </dt>
+                <dd className="mt-1 break-all text-[18px] text-tinta">{familiar.email}</dd>
+              </div>
+              <div>
+                <dt className="text-[15px] font-bold uppercase tracking-[0.12em] text-tintaSuave">
+                  Permiso
+                </dt>
+                <dd className="mt-1">
+                  <Etiqueta tono={familiar.rol === 'lector' ? 'neutral' : 'exito'} punto>
+                    {ETIQUETA_ROL[familiar.rol] ?? familiar.rol}
+                  </Etiqueta>
+                </dd>
+              </div>
+            </dl>
+          </Tarjeta>
         ) : null}
-        <form onSubmit={cambiar} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5">
-          <h2 className="text-[24px] font-bold">Cambiar contraseña</h2>
-          <div>
-            <label className="block text-[18px] font-semibold" htmlFor="actual">
-              Contraseña actual
-            </label>
-            <input
-              id="actual"
-              type="password"
-              value={actual}
-              onChange={(e) => setActual(e.target.value)}
-              className="mt-1 min-h-[56px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
-              autoComplete="current-password"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-[18px] font-semibold" htmlFor="nueva">
-              Contraseña nueva
-            </label>
-            <input
-              id="nueva"
-              type="password"
-              value={nueva}
-              onChange={(e) => setNueva(e.target.value)}
-              className="mt-1 min-h-[56px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
-              autoComplete="new-password"
-              minLength={10}
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-[18px] font-semibold" htmlFor="repetida">
-              Repite la contraseña nueva
-            </label>
-            <input
-              id="repetida"
-              type="password"
-              value={repetida}
-              onChange={(e) => setRepetida(e.target.value)}
-              className="mt-1 min-h-[56px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
-              autoComplete="new-password"
-              minLength={10}
-              required
-            />
-          </div>
-          {error ? (
-            <p role="alert" className="text-[18px] font-semibold text-error">
-              {error}
-            </p>
-          ) : null}
-          {mensaje ? (
-            <p role="status" className="text-[18px] font-semibold text-teal">
-              {mensaje}
-            </p>
-          ) : null}
-          <Boton variante="primario" grande className="w-full" type="submit" disabled={cargando}>
-            {cargando ? 'Guardando…' : 'Guardar contraseña'}
-          </Boton>
-        </form>
+
+        <Tarjeta titulo="Cambiar contraseña" kicker="Seguridad">
+          <form onSubmit={cambiar} className="space-y-4">
+            <div>
+              <label className="etiqueta-campo" htmlFor="actual">
+                Contraseña actual
+              </label>
+              <input
+                id="actual"
+                type="password"
+                value={actual}
+                onChange={(e) => setActual(e.target.value)}
+                className="campo"
+                autoComplete="current-password"
+                required
+              />
+            </div>
+            <div>
+              <label className="etiqueta-campo" htmlFor="nueva">
+                Contraseña nueva
+              </label>
+              <input
+                id="nueva"
+                type="password"
+                value={nueva}
+                onChange={(e) => setNueva(e.target.value)}
+                className="campo"
+                autoComplete="new-password"
+                minLength={10}
+                aria-describedby="ayuda-nueva"
+                required
+              />
+              <p id="ayuda-nueva" className="ayuda-campo">
+                Al menos 10 caracteres. Si hay más de una persona con acceso, cada una tiene su
+                propia cuenta.
+              </p>
+            </div>
+            <div>
+              <label className="etiqueta-campo" htmlFor="repetida">
+                Repite la contraseña nueva
+              </label>
+              <input
+                id="repetida"
+                type="password"
+                value={repetida}
+                onChange={(e) => setRepetida(e.target.value)}
+                className="campo"
+                autoComplete="new-password"
+                minLength={10}
+                required
+              />
+            </div>
+            {error ? (
+              <p
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-[#E7C4C0] bg-[#F9EAE8] p-3 text-[17px] font-bold text-error"
+              >
+                <Icono nombre="nube" tamano={20} className="mt-0.5 shrink-0" />
+                {error}
+              </p>
+            ) : null}
+            {mensaje ? (
+              <p
+                role="status"
+                className="rounded-xl border border-[#C9DED1] bg-tealClaro/70 p-3 text-[17px] font-bold text-teal"
+              >
+                {mensaje}
+              </p>
+            ) : null}
+            <Boton variante="primario" grande className="w-full" type="submit" disabled={cargando}>
+              {cargando ? 'Guardando…' : 'Guardar contraseña'}
+            </Boton>
+          </form>
+        </Tarjeta>
       </main>
     </>
   )

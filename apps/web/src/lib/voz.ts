@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export function usarVoz() {
-  const soportado =
-    typeof window !== 'undefined' && 'speechSynthesis' in window
-  const hablando = useRef(false)
+  const soportado = typeof window !== 'undefined' && 'speechSynthesis' in window
+  const [hablando, setHablando] = useState(false)
+  const hablandoRef = useRef(false)
 
   const hablar = useCallback(
     (texto: string, rate = 0.9) => {
@@ -18,10 +18,16 @@ export function usarVoz() {
       const espanola = voces.find((v) => v.lang.toLowerCase().startsWith('es'))
       if (espanola) utterance.voice = espanola
       utterance.onstart = () => {
-        hablando.current = true
+        hablandoRef.current = true
+        setHablando(true)
       }
       utterance.onend = () => {
-        hablando.current = false
+        hablandoRef.current = false
+        setHablando(false)
+      }
+      utterance.onerror = () => {
+        hablandoRef.current = false
+        setHablando(false)
       }
       window.speechSynthesis.speak(utterance)
     },
@@ -30,7 +36,8 @@ export function usarVoz() {
 
   const parar = useCallback(() => {
     if (soportado) window.speechSynthesis.cancel()
-    hablando.current = false
+    hablandoRef.current = false
+    setHablando(false)
   }, [soportado])
 
   useEffect(() => {
@@ -39,7 +46,7 @@ export function usarVoz() {
     }
   }, [soportado])
 
-  return { hablar, parar, soportado }
+  return { hablar, parar, soportado, hablando }
 }
 
 type Reconocimiento = {

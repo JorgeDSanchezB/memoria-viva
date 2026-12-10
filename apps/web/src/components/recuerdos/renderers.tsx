@@ -13,7 +13,7 @@ export function FotoRecuerdo({ refFoto }: { refFoto: string }) {
   const [personaId, archivo] = refFoto.split('/')
   if (!personaId || !archivo) return null
   return (
-    <figure className="overflow-hidden rounded-2xl border border-stone-200 bg-stone-50">
+    <figure className="overflow-hidden rounded-2xl border border-linea bg-papelHondo">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={`/api/v1/fotos/${encodeURIComponent(personaId)}/${encodeURIComponent(archivo)}`}
@@ -74,8 +74,8 @@ export function RecuerdoGenerico({
             return null
           }
           return (
-            <div key={clave} className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-[15px] font-semibold uppercase tracking-wide text-stone-600">
+            <div key={clave} className="rounded-xl bg-papelHondo p-3">
+              <dt className="text-[15px] font-semibold uppercase tracking-wide text-tintaSuave">
                 {definicion['x-label'] ?? clave}
               </dt>
               <dd className="mt-1 whitespace-pre-wrap text-[18px]">
@@ -87,7 +87,7 @@ export function RecuerdoGenerico({
       </dl>
 
       {desconocidos.length > 0 ? (
-        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-[16px] text-amber-900">
+        <p className="rounded-xl border border-amber-300 bg-[#FBF3E2] p-3 text-[16px] text-ambar">
           Campos sin esquema que la familia debe revisar: {desconocidos.join(', ')}.
         </p>
       ) : null}
@@ -108,7 +108,7 @@ export function RecetaRecuerdo({ recuerdo, esquema }: RendererProps) {
       />
       {Array.isArray(ingredientes) && ingredientes.length > 0 ? (
         <div>
-          <h4 className="text-[16px] font-semibold uppercase tracking-wide text-stone-600">
+          <h4 className="text-[16px] font-semibold uppercase tracking-wide text-tintaSuave">
             {esquema.properties.ingredientes?.['x-label'] ?? 'Ingredientes'}
           </h4>
           <ul className="mt-2 list-disc space-y-1 pl-6 text-[18px]">
@@ -120,7 +120,7 @@ export function RecetaRecuerdo({ recuerdo, esquema }: RendererProps) {
       ) : null}
       {Array.isArray(pasos) && pasos.length > 0 ? (
         <div>
-          <h4 className="text-[16px] font-semibold uppercase tracking-wide text-stone-600">
+          <h4 className="text-[16px] font-semibold uppercase tracking-wide text-tintaSuave">
             {esquema.properties.pasos?.['x-label'] ?? 'Pasos'}
           </h4>
           <ol className="mt-2 list-decimal space-y-1 pl-6 text-[18px]">
@@ -163,15 +163,15 @@ export function RecuerdoRenderer({
                 ? 'Excluido'
                 : 'Borrador'}
         </Etiqueta>
-        <span className="text-[15px] text-stone-600">{formatearFecha(recuerdo.createdAt)}</span>
+        <span className="text-[15px] text-tintaSuave">{formatearFecha(recuerdo.createdAt)}</span>
       </div>
       <h3 className="text-[24px] font-bold leading-tight">{recuerdo.titulo}</h3>
       <div className="mt-3">
         <Componente recuerdo={recuerdo} esquema={esquema} />
       </div>
       {recuerdo.erroresValidacion.length > 0 ? (
-        <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3">
-          <p className="font-semibold text-amber-900">Hay que revisar este recuerdo:</p>
+        <div className="mt-4 rounded-xl border border-amber-300 bg-[#FBF3E2] p-3">
+          <p className="font-semibold text-ambar">Hay que revisar este recuerdo:</p>
           <ul className="mt-2 list-disc pl-6 text-[16px]">
             {recuerdo.erroresValidacion.map((error, i) => (
               <li key={`${recuerdo.id}-err-${i}`}>{error}</li>

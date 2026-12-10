@@ -6,6 +6,12 @@ import type { RecuerdoDTO } from '@memoria-viva/shared'
 import { Etiqueta } from '../atoms/Tarjeta'
 import { formatearFecha } from '../../lib/formato'
 
+/**
+ * Lista virtualizada: con 5.000 recuerdos solo se monta lo visible. La fila es
+ * un `button` de verdad dentro de un `li`, no un botón con `role="listitem"`
+ * (un rol explícito anularía el implícito y el lector de pantalla dejaría de
+ * anunciarlo como operable).
+ */
 export function ListaRecuerdosVirtual({
   items,
   onSeleccionar,
@@ -19,14 +25,14 @@ export function ListaRecuerdosVirtual({
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => contenedor.current,
-    estimateSize: () => 96,
+    estimateSize: () => 112,
     overscan: 6
   })
 
   return (
     <div
       ref={contenedor}
-      className="h-[62vh] overflow-y-auto rounded-2xl border border-stone-200"
+      className="h-[58vh] overflow-y-auto rounded-2xl border border-linea bg-papelAlto"
       role="list"
       aria-label="Recuerdos"
     >
@@ -34,27 +40,37 @@ export function ListaRecuerdosVirtual({
         {virtualizer.getVirtualItems().map((fila) => {
           const recuerdo = items[fila.index]
           if (!recuerdo) return null
+          const elegido = seleccionadoId === recuerdo.id
           return (
-            <button
+            <div
               key={recuerdo.id}
-              type="button"
               role="listitem"
-              onClick={() => onSeleccionar(recuerdo)}
-              className={`absolute left-0 top-0 flex w-full flex-col items-start gap-1 border-b border-stone-100 px-4 py-3 text-left transition-colors hover:bg-tealClaro ${
-                seleccionadoId === recuerdo.id ? 'bg-tealClaro' : 'bg-white'
-              }`}
+              className="absolute left-0 top-0 w-full"
               style={{ height: fila.size, transform: `translateY(${fila.start}px)` }}
             >
-              <span className="flex w-full items-center justify-between gap-2">
-                <span className="truncate text-[18px] font-semibold">{recuerdo.titulo}</span>
-                <Etiqueta tono={recuerdo.estado === 'listo' ? 'exito' : 'alerta'}>
-                  {recuerdo.estado === 'listo' ? 'Listo' : 'Revisar'}
-                </Etiqueta>
-              </span>
-              <span className="text-[15px] text-stone-600">
-                {recuerdo.tipo} · {formatearFecha(recuerdo.createdAt)}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => onSeleccionar(recuerdo)}
+                aria-current={elegido ? 'true' : undefined}
+                className={`flex h-full w-full flex-col items-start gap-1.5 border-b border-linea/70 border-l-4 px-4 py-3 text-left transition-colors ${
+                  elegido
+                    ? 'border-l-teal bg-tealClaro'
+                    : 'border-l-transparent hover:bg-papelHondo'
+                }`}
+              >
+                <span className="flex w-full items-start justify-between gap-3">
+                  <span className="line-clamp-2 text-[17px] font-bold leading-snug text-tinta">
+                    {recuerdo.titulo}
+                  </span>
+                  <Etiqueta tono={recuerdo.estado === 'listo' ? 'exito' : 'alerta'} punto>
+                    {recuerdo.estado === 'listo' ? 'Listo' : 'Revisar'}
+                  </Etiqueta>
+                </span>
+                <span className="text-[16px] text-tintaSuave">
+                  {recuerdo.tipo} · {formatearFecha(recuerdo.createdAt)}
+                </span>
+              </button>
+            </div>
           )
         })}
       </div>

@@ -12,7 +12,7 @@ import { useSesion } from '../../../lib/sesion'
 import { useCarga } from '../../../lib/useCarga'
 import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
-import { Estado, Tarjeta } from '../../../components/atoms/Tarjeta'
+import { Estado, EstadoVacio, Tarjeta } from '../../../components/atoms/Tarjeta'
 import { Boton } from '../../../components/atoms/Boton'
 import { ListaRecuerdosVirtual } from '../../../components/organisms/ListaRecuerdosVirtual'
 import { RecuerdoRenderer } from '../../../components/recuerdos/renderers'
@@ -193,19 +193,30 @@ export default function PaginaRecuerdos() {
   return (
     <>
       <NavAdmin />
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
-        <h1 className="text-[32px] font-bold">Recuerdos</h1>
+      <main id="contenido" className="mx-auto max-w-6xl px-4 pb-16 pt-8">
+        <header className="mb-6">
+          <p className="eyebrow">Curaduría</p>
+          <h1 className="titulo-display mt-1 text-[38px] sm:text-[44px]">Recuerdos</h1>
+          <p className="prosa mt-2">
+            Revisa lo que se ha contado, corrige lo que haga falta y valida antes de que
+            entre en el libro.
+          </p>
+        </header>
         <Estado cargando={carga.cargando} error={carga.error} onReintentar={carga.recargar}>
           {carga.datos ? (
-            <>
+            <div className="grid gap-6 lg:grid-cols-[minmax(320px,380px)_1fr] lg:items-start">
+              <div className="space-y-6">
               {mensaje ? (
-                <p role="status" className="rounded-xl bg-tealClaro p-3 text-[17px] text-teal">
+                <p
+                  role="status"
+                  className="rounded-2xl border border-[#C9DED1] bg-tealClaro/70 p-3 text-[17px] text-teal"
+                >
                   {mensaje}
                 </p>
               ) : null}
 
               {!soloLectura ? (
-              <Tarjeta>
+              <Tarjeta variante="destacada">
                 <h2 className="text-[22px] font-bold">Añadir un recuerdo</h2>
                 <form onSubmit={crear} className="mt-3 grid gap-3 sm:grid-cols-2">
                   <div>
@@ -216,7 +227,7 @@ export default function PaginaRecuerdos() {
                       id="tipo"
                       value={nuevo.tipo}
                       onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-2 text-[17px]"
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-2 text-[17px]"
                     >
                       {carga.datos.config.tipos.map((tipo) => (
                         <option key={tipo.id} value={tipo.id}>
@@ -233,7 +244,7 @@ export default function PaginaRecuerdos() {
                       id="etapa"
                       value={nuevo.etapa}
                       onChange={(e) => setNuevo({ ...nuevo, etapa: e.target.value })}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-2 text-[17px]"
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-2 text-[17px]"
                     >
                       {carga.datos.config.etapas.map((etapa) => (
                         <option key={etapa.id} value={etapa.id}>
@@ -250,7 +261,7 @@ export default function PaginaRecuerdos() {
                       id="titulo"
                       value={nuevo.titulo}
                       onChange={(e) => setNuevo({ ...nuevo, titulo: e.target.value })}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[17px]"
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-3 text-[17px]"
                       required
                     />
                   </div>
@@ -262,7 +273,7 @@ export default function PaginaRecuerdos() {
                       id="descripcion"
                       value={nuevo.descripcion}
                       onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })}
-                      className="mt-1 min-h-[96px] w-full rounded-xl border-2 border-stone-300 px-3 text-[17px]"
+                      className="mt-1 min-h-[96px] w-full rounded-xl border-2 border-linea px-3 text-[17px]"
                       required
                     />
                   </div>
@@ -275,10 +286,10 @@ export default function PaginaRecuerdos() {
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       onChange={subirFoto}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 py-3 text-[16px]"
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-3 py-3 text-[16px]"
                     />
                     {subiendoFoto ? (
-                      <p className="mt-1 text-[15px] text-stone-600">Subiendo la foto…</p>
+                      <p className="mt-1 text-[15px] text-tintaSuave">Subiendo la foto…</p>
                     ) : null}
                     {foto ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -297,8 +308,10 @@ export default function PaginaRecuerdos() {
                 </form>
               </Tarjeta>
               ) : null}
+              </div>
 
-              <div className="flex flex-wrap items-end gap-3">
+              <div className="space-y-5">
+              <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-linea bg-papelAlto/70 p-4">
                 <div>
                   <label className="block text-[16px] font-semibold" htmlFor="filtro-estado">
                     Estado
@@ -307,7 +320,7 @@ export default function PaginaRecuerdos() {
                     id="filtro-estado"
                     value={filtroEstado}
                     onChange={(e) => setFiltroEstado(e.target.value)}
-                    className="mt-1 min-h-[48px] rounded-xl border-2 border-stone-300 px-2 text-[17px]"
+                    className="mt-1 min-h-[48px] rounded-xl border-2 border-linea px-2 text-[17px]"
                   >
                     <option value="">Todos</option>
                     <option value="listo">Listo</option>
@@ -324,7 +337,7 @@ export default function PaginaRecuerdos() {
                     id="filtro-tipo"
                     value={filtroTipo}
                     onChange={(e) => setFiltroTipo(e.target.value)}
-                    className="mt-1 min-h-[48px] rounded-xl border-2 border-stone-300 px-2 text-[17px]"
+                    className="mt-1 min-h-[48px] rounded-xl border-2 border-linea px-2 text-[17px]"
                   >
                     <option value="">Todos</option>
                     {carga.datos.config.tipos.map((tipo) => (
@@ -340,9 +353,9 @@ export default function PaginaRecuerdos() {
               </div>
 
               {items.length === 0 && !carga.cargando ? (
-                <p className="rounded-xl bg-stone-100 p-4 text-[18px]">
-                  No hay recuerdos con estos filtros.
-                </p>
+                <EstadoVacio icono="libro" titulo="No hay recuerdos con estos filtros">
+                  Prueba a quitar el filtro de estado o de tipo.
+                </EstadoVacio>
               ) : (
                 <ListaRecuerdosVirtual
                   items={items}
@@ -351,50 +364,73 @@ export default function PaginaRecuerdos() {
                 />
               )}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[17px] text-stone-600">
+                <p className="text-[16px] text-tintaSuave">
                   {items.length} recuerdos cargados{tieneMas ? ' · hay más' : ''}
                 </p>
                 {tieneMas ? (
-                  <Boton onClick={() => void cargarMas()} disabled={cargandoMas}>
+                  <Boton onClick={() => void cargarMas()} disabled={cargandoMas} icono="flecha">
                     {cargandoMas ? 'Cargando…' : 'Cargar más'}
                   </Boton>
                 ) : null}
               </div>
+              </div>
 
               {seleccionado ? (
-                <aside className="fixed inset-y-0 right-0 z-20 w-full max-w-lg overflow-y-auto border-l border-stone-200 bg-white p-4 shadow-xl">
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <h2 className="text-[24px] font-bold">Detalle</h2>
-                    <button
-                      type="button"
-                      onClick={() => setSeleccionado(null)}
-                      className="min-h-[48px] rounded-xl border-2 border-stone-300 px-3 text-[18px] font-semibold"
-                    >
-                      Cerrar
-                    </button>
-                  </div>
-                  <RecuerdoRenderer
-                    recuerdo={seleccionado}
-                    esquema={carga.datos.config.esquema}
-                    tipos={carga.datos.config.tipos}
+                <>
+                  <div
+                    className="fixed inset-0 z-20 bg-tinta/35 backdrop-blur-[2px]"
+                    onClick={() => setSeleccionado(null)}
+                    aria-hidden="true"
                   />
-                  {!soloLectura ? (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Boton
-                        variante="primario"
-                        onClick={() => void validar()}
-                        disabled={seleccionado.estado === 'listo'}
+                  <aside
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="detalle-recuerdo"
+                    onKeyDown={(evento) => {
+                      if (evento.key === 'Escape') setSeleccionado(null)
+                    }}
+                    className="fixed inset-y-0 right-0 z-30 w-full max-w-lg overflow-y-auto border-l border-linea bg-papelAlto p-5 shadow-alzado"
+                  >
+                    <div className="mb-4 flex items-center justify-between gap-2">
+                      <div>
+                        <p className="eyebrow">Recuerdo</p>
+                        <h2 id="detalle-recuerdo" className="titulo-display text-[28px]">
+                          Detalle
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        autoFocus
+                        onClick={() => setSeleccionado(null)}
+                        className="boton boton--secundario min-h-[48px] px-4 text-[17px]"
                       >
-                        Validar
-                      </Boton>
-                      <Boton variante="peligro" onClick={() => void borrar()}>
-                        Borrar
-                      </Boton>
+                        Cerrar
+                      </button>
                     </div>
-                  ) : null}
-                </aside>
+                    <RecuerdoRenderer
+                      recuerdo={seleccionado}
+                      esquema={carga.datos.config.esquema}
+                      tipos={carga.datos.config.tipos}
+                    />
+                    {!soloLectura ? (
+                      <div className="mt-6 flex flex-wrap gap-3 border-t border-linea pt-4">
+                        <Boton
+                          variante="primario"
+                          icono="escudo"
+                          onClick={() => void validar()}
+                          disabled={seleccionado.estado === 'listo'}
+                        >
+                          Validar
+                        </Boton>
+                        <Boton variante="peligro" icono="papelera" onClick={() => void borrar()}>
+                          Borrar
+                        </Boton>
+                      </div>
+                    ) : null}
+                  </aside>
+                </>
               ) : null}
-            </>
+            </div>
           ) : null}
         </Estado>
       </main>

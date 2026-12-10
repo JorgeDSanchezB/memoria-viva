@@ -31,7 +31,8 @@ export function SelectorPersona() {
   if (personas.length < 2) return null
 
   return (
-    <label className="flex items-center gap-2 text-[16px] font-semibold text-tinta">
+    <label className="flex items-center gap-2">
+      <span className="eyebrow hidden text-[10px] sm:inline">Acompañas a</span>
       <span className="sr-only">Persona acompañada</span>
       <select
         aria-label="Persona acompañada"
@@ -42,7 +43,7 @@ export function SelectorPersona() {
           // Recarga para que todas las páginas del panel usen la nueva persona.
           window.location.reload()
         }}
-        className="min-h-[48px] rounded-xl border-2 border-stone-300 bg-white px-3 text-[17px]"
+        className="min-h-[44px] rounded-xl border border-linea bg-papelAlto px-3 text-[16px] font-bold text-tinta shadow-papel transition-colors hover:border-tinta/30 focus:border-teal focus:outline-none"
       >
         {personas.map((persona) => (
           <option key={persona.id} value={persona.id}>

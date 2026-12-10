@@ -69,10 +69,13 @@ test('sin red la conversación sigue abriéndose y el panel avisa', async ({ pag
   const conversacion = await page.goto('/ella')
   expect(conversacion?.fromServiceWorker()).toBe(true)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20000 })
+  // Sin red el mensaje no puede culpar al enlace: pedir otro no arregla nada.
+  await expect(page.getByText(/no hay conexión/i)).toBeVisible({ timeout: 20000 })
 
   const panel = await page.goto('/admin/recuerdos')
   expect(panel?.fromServiceWorker()).toBe(true)
   await expect(page.getByRole('heading', { name: 'Sin conexión' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Volver a intentar' })).toBeVisible()
 
   await context.setOffline(false)
 })

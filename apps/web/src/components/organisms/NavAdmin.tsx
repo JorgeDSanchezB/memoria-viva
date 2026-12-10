@@ -1,8 +1,10 @@
 'use client'
 
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { api } from '../../lib/api'
 import { useSesion } from '../../lib/sesion'
+import { Icono } from '../atoms/Icono'
 import { SelectorPersona } from './SelectorPersona'
 
 const enlaces = [
@@ -13,38 +15,76 @@ const enlaces = [
   { href: '/admin/cuenta', etiqueta: 'Cuenta' }
 ]
 
-export function NavAdmin() {
-  const { familiar, soloLectura } = useSesion()
+/** Marca: un libro abierto con una semilla en el lomo. */
+function Marca() {
   return (
-    <header className="border-b border-stone-200 bg-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <Link href="/admin" className="text-[20px] font-bold text-teal">
+    <span className="flex items-center gap-2.5">
+      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-teal text-papelAlto">
+        <Icono nombre="libro" tamano={19} />
+      </span>
+      <span className="leading-none">
+        <span className="block font-display text-[20px] font-semibold tracking-tight text-tinta">
           Memoria Viva
+        </span>
+        <span className="eyebrow mt-1 block text-[11px] text-tintaSuave">Panel de familia</span>
+      </span>
+    </span>
+  )
+}
+
+export function NavAdmin() {
+  const ruta = usePathname()
+  const { familiar, soloLectura } = useSesion()
+
+  return (
+    <header className="franja no-imprimir sticky top-0 z-30 backdrop-blur-sm">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
+        <Link href="/admin" className="shrink-0">
+          <Marca />
         </Link>
-        <div className="flex flex-wrap items-center gap-2">
+
+        <nav aria-label="Panel de familia" className="order-3 flex w-full items-center gap-1 sm:order-2 sm:w-auto">
+          {enlaces.map((enlace) => {
+            const activo =
+              enlace.href === '/admin'
+                ? ruta === '/admin'
+                : ruta.startsWith(enlace.href)
+            return (
+              <Link
+                key={enlace.href}
+                href={enlace.href}
+                aria-current={activo ? 'page' : undefined}
+                className={`relative rounded-lg px-3 py-2 text-[16px] font-bold transition-colors ${
+                  activo
+                    ? 'text-teal'
+                    : 'text-tintaSuave hover:bg-papelAlto/70 hover:text-tinta'
+                }`}
+              >
+                {enlace.etiqueta}
+                <span
+                  className={`absolute inset-x-3 -bottom-[3px] h-[2px] rounded-full bg-terracota transition-opacity ${
+                    activo ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+              </Link>
+            )
+          })}
+        </nav>
+
+        <div className="order-2 flex flex-wrap items-center gap-3 sm:order-3">
           <SelectorPersona />
           {soloLectura ? (
             <span
-              className="rounded-full bg-stone-100 px-3 py-1 text-[15px] font-semibold text-stone-700"
+              className="inline-flex items-center gap-1.5 rounded-full border border-linea bg-papelHondo px-3 py-1 text-[14px] font-bold text-tintaSuave"
               title={`Sesión de ${familiar?.email ?? 'un familiar'} con permiso de solo lectura`}
             >
+              <Icono nombre="ojo" tamano={16} />
               Solo lectura
             </span>
           ) : null}
-        </div>
-        <nav aria-label="Panel de familia" className="flex flex-wrap gap-2">
-          {enlaces.map((enlace) => (
-            <Link
-              key={enlace.href}
-              href={enlace.href}
-              className="rounded-xl px-3 py-2 text-[17px] font-semibold text-tinta hover:bg-tealClaro"
-            >
-              {enlace.etiqueta}
-            </Link>
-          ))}
           <button
             type="button"
-            className="min-h-[48px] rounded-xl px-3 text-[17px] font-semibold text-error hover:bg-red-50"
+            className="boton boton--fantasma min-h-[44px] px-3 text-[16px]"
             onClick={() => {
               // El servidor borra la cookie. Se navega de cero para que la
               // interfaz no recuerde el rol de la sesión anterior.
@@ -55,7 +95,7 @@ export function NavAdmin() {
           >
             Salir
           </button>
-        </nav>
+        </div>
       </div>
     </header>
   )

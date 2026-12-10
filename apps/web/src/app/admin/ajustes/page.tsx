@@ -28,6 +28,8 @@ interface FamiliarPanel {
 
 interface DatosAjustes {
   rol: 'admin' | 'editor' | 'lector'
+  /** Correo de quien está mirando: su propia cuenta no se puede quitar. */
+  email: string
   persona: PersonaDTO
   consentimientos: ConsentimientoDTO[]
   dispositivos: Array<{
@@ -65,6 +67,21 @@ const ETIQUETAS_ACTIVIDAD: Record<string, string> = {
   'familiar.borrar': 'Quitó el acceso a un familiar'
 }
 
+const MESES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre'
+]
+
 const ETIQUETA_ROL: Record<string, string> = {
   admin: 'Administra',
   editor: 'Edita',
@@ -86,11 +103,14 @@ function fechaCorta(iso: string): string {
 }
 
 export default function PaginaAjustes() {
+  const anioActual = new Date().getFullYear()
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [enlace, setEnlace] = useState<string | null>(null)
   const [confirmacion, setConfirmacion] = useState('')
   const [nombreNueva, setNombreNueva] = useState('')
-  const [fechaNueva, setFechaNueva] = useState('')
+  const [diaNueva, setDiaNueva] = useState('')
+  const [mesNueva, setMesNueva] = useState('')
+  const [anioNueva, setAnioNueva] = useState('')
   const [nuevoFamiliar, setNuevoFamiliar] = useState({
     nombre: '',
     email: '',
@@ -105,11 +125,20 @@ export default function PaginaAjustes() {
         metodo: 'POST',
         cuerpo: {
           nombre: nombreNueva,
-          ...(fechaNueva ? { fechaNacimiento: `${fechaNueva}T00:00:00.000Z` } : {})
+          ...(diaNueva && mesNueva && anioNueva
+            ? {
+                fechaNacimiento: `${anioNueva}-${mesNueva.padStart(2, '0')}-${diaNueva.padStart(
+                  2,
+                  '0'
+                )}T12:00:00.000Z`
+              }
+            : {})
         }
       })
       setNombreNueva('')
-      setFechaNueva('')
+      setDiaNueva('')
+      setMesNueva('')
+      setAnioNueva('')
       setMensaje('Persona creada. Ya puedes elegirla arriba y otorgarle consentimiento.')
       carga.recargar()
     } catch (motivo) {
@@ -118,9 +147,9 @@ export default function PaginaAjustes() {
   }
 
   const carga = useCarga(async () => {
-    const sesion = await api<{ familiar: { familiarId: string; rol: DatosAjustes['rol'] } }>(
-      '/api/v1/auth/sesion'
-    )
+    const sesion = await api<{
+      familiar: { familiarId: string; email: string; rol: DatosAjustes['rol'] }
+    }>('/api/v1/auth/sesion')
     const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=50')
     const persona = elegirPersona(personas.items)
     if (!persona) throw new Error('No hay ninguna persona creada.')
@@ -139,6 +168,7 @@ export default function PaginaAjustes() {
     ])
     return {
       rol: sesion.familiar.rol,
+      email: sesion.familiar.email,
       persona,
       consentimientos: consentimientos.items,
       dispositivos: dispositivos.items,
@@ -273,12 +303,20 @@ export default function PaginaAjustes() {
 
   const activo = carga.datos?.consentimientos.find((c) => c.estado === 'activo')
   const soloLectura = carga.datos?.rol === 'lector'
+  const emailPropio = carga.datos?.email ?? ''
 
   return (
     <>
       <NavAdmin />
-      <main className="mx-auto max-w-4xl space-y-5 px-4 py-6">
-        <h1 className="text-[32px] font-bold">Ajustes y privacidad</h1>
+      <main id="contenido" className="mx-auto max-w-4xl px-4 pb-16 pt-8">
+        <header className="mb-6">
+          <p className="eyebrow">Privacidad y cuidado</p>
+          <h1 className="titulo-display mt-1 text-[38px] sm:text-[44px]">Ajustes y privacidad</h1>
+          <p className="prosa mt-2">
+            Aquí decides quién entra, qué se guarda y qué se borra. Nada se comparte con
+            terceros sin que lo autorices.
+          </p>
+        </header>
         <Estado cargando={carga.cargando} error={carga.error} onReintentar={carga.recargar}>
           {carga.datos ? (
             <>
@@ -289,16 +327,16 @@ export default function PaginaAjustes() {
               ) : null}
 
               {soloLectura ? (
-                <p className="rounded-xl bg-stone-100 p-3 text-[17px] text-stone-700">
+                <p className="rounded-xl bg-papelHondo p-3 text-[17px] text-tinta">
                   Tu cuenta es de solo lectura: puedes consultar la historia, el libro y los
                   ajustes, pero no cambiar nada ni exportar datos.
                 </p>
               ) : null}
 
               {!soloLectura ? (
-                <Tarjeta>
+                <Tarjeta kicker="01 · Personas">
                   <h2 className="text-[24px] font-bold">Añadir otra persona</h2>
-                <p className="mt-1 text-[17px] text-stone-600">
+                <p className="mt-1 text-[17px] text-tintaSuave">
                   Cada persona tiene su propia conversación, sus recuerdos y su libro. Cambia
                   entre ellas con el selector de arriba.
                 </p>
@@ -311,31 +349,69 @@ export default function PaginaAjustes() {
                       id="nombre-nueva"
                       value={nombreNueva}
                       onChange={(e) => setNombreNueva(e.target.value)}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-3 text-[18px]"
                       required
                       minLength={2}
                     />
                   </div>
-                  <div>
-                    <label className="block text-[17px] font-semibold" htmlFor="fecha-nueva">
-                      Fecha de nacimiento (opcional)
-                    </label>
-                    <input
-                      id="fecha-nueva"
-                      type="date"
-                      value={fechaNueva}
-                      onChange={(e) => setFechaNueva(e.target.value)}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
-                    />
-                  </div>
+                  <fieldset>
+                    <legend className="etiqueta-campo">Fecha de nacimiento (opcional)</legend>
+                    <div className="grid grid-cols-3 gap-2">
+                      <label className="text-[15px] text-tintaSuave">
+                        Día
+                        <select
+                          value={diaNueva}
+                          onChange={(e) => setDiaNueva(e.target.value)}
+                          className="campo mt-1"
+                        >
+                          <option value="">—</option>
+                          {Array.from({ length: 31 }, (_, i) => String(i + 1)).map((d) => (
+                            <option key={d} value={d}>
+                              {d}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-[15px] text-tintaSuave">
+                        Mes
+                        <select
+                          value={mesNueva}
+                          onChange={(e) => setMesNueva(e.target.value)}
+                          className="campo mt-1"
+                        >
+                          <option value="">—</option>
+                          {MESES.map((nombre, i) => (
+                            <option key={nombre} value={String(i + 1)}>
+                              {nombre}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-[15px] text-tintaSuave">
+                        Año
+                        <select
+                          value={anioNueva}
+                          onChange={(e) => setAnioNueva(e.target.value)}
+                          className="campo mt-1"
+                        >
+                          <option value="">—</option>
+                          {Array.from({ length: 110 }, (_, i) => String(anioActual - i)).map((a) => (
+                            <option key={a} value={a}>
+                              {a}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  </fieldset>
                   <Boton type="submit">Crear persona</Boton>
                 </form>
               </Tarjeta>
               ) : null}
 
-              <Tarjeta>
+              <Tarjeta kicker="02 · Consentimiento">
                 <h2 className="text-[24px] font-bold">{carga.datos.persona.nombre}</h2>
-                <p className="mt-1 text-[17px] text-stone-600">
+                <p className="mt-1 text-[17px] text-tintaSuave">
                   Consentimiento {activo ? 'activo' : 'no activo'}. La persona puede revocarlo en
                   cualquier momento.
                 </p>
@@ -354,7 +430,7 @@ export default function PaginaAjustes() {
                 {carga.datos.consentimientos.length > 0 ? (
                   <ul className="mt-4 space-y-2">
                     {carga.datos.consentimientos.map((c) => (
-                      <li key={c.id} className="rounded-xl bg-stone-50 p-3">
+                      <li key={c.id} className="rounded-xl bg-papelHondo p-3">
                         <p className="text-[17px]">
                           Versión {c.version} · {c.estado === 'activo' ? 'activo' : 'revocado'} ·{' '}
                           {new Date(c.otorgadoEn).toLocaleDateString('es-ES')}
@@ -365,9 +441,9 @@ export default function PaginaAjustes() {
                 ) : null}
               </Tarjeta>
 
-              <Tarjeta>
+              <Tarjeta kicker="03 · Enlace del móvil">
                 <h2 className="text-[24px] font-bold">Enlace del dispositivo</h2>
-                <p className="mt-1 text-[17px] text-stone-600">
+                <p className="mt-1 text-[17px] text-tintaSuave">
                   Ábrelo en el móvil de tu familiar. No hace falta instalar nada.
                 </p>
                 {!soloLectura ? (
@@ -376,14 +452,14 @@ export default function PaginaAjustes() {
                   </div>
                 ) : null}
                 {enlace ? (
-                  <p className="mt-3 break-all rounded-xl bg-amber-50 p-3 text-[18px] text-amber-900">
+                  <p className="mt-3 break-all rounded-xl bg-[#FBF3E2] p-3 text-[18px] text-ambar">
                     {enlace}
                   </p>
                 ) : null}
                 {carga.datos.dispositivos.length > 0 ? (
                   <ul className="mt-4 space-y-2">
                     {carga.datos.dispositivos.map((d) => (
-                      <li key={d.id} className="rounded-xl bg-stone-50 p-3">
+                      <li key={d.id} className="rounded-xl bg-papelHondo p-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-[17px]">
                             {d.nombre} · {d.revocadoEn ? 'revocado' : 'activo'}
@@ -392,13 +468,13 @@ export default function PaginaAjustes() {
                             <button
                               type="button"
                               onClick={() => void revocarEnlace(d.id)}
-                              className="min-h-[48px] rounded-xl border-2 border-stone-300 px-3 text-[16px] font-semibold"
+                              className="min-h-[48px] rounded-xl border-2 border-linea px-3 text-[16px] font-semibold"
                             >
                               Revocar
                             </button>
                           ) : null}
                         </div>
-                        <p className="mt-1 text-[16px] text-stone-600">
+                        <p className="mt-1 text-[16px] text-tintaSuave">
                           {!d.expiresAt
                             ? 'Sin caducidad: vale hasta que se revoque'
                             : new Date(d.expiresAt) < new Date()
@@ -411,27 +487,31 @@ export default function PaginaAjustes() {
                 ) : null}
               </Tarjeta>
 
-              <Tarjeta>
+              <Tarjeta kicker="04 · Quién entra">
                 <h2 className="text-[24px] font-bold">Personas con acceso</h2>
-                <p className="mt-1 text-[17px] text-stone-600">
+                <p className="mt-1 text-[17px] text-tintaSuave">
                   Quién puede entrar al panel. «Solo lectura» sirve para un familiar que quiere
                   ver la historia sin poder cambiarla.
                 </p>
                 <ul className="mt-4 space-y-2">
                   {carga.datos.familiares.map((f) => (
-                    <li key={f.id} className="rounded-xl bg-stone-50 p-3">
+                    <li key={f.id} className="rounded-xl bg-papelHondo p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[17px]">
                           {f.nombre} · {f.email} · {ETIQUETA_ROL[f.rol] ?? f.rol}
                         </span>
-                        {!soloLectura ? (
+                        {!soloLectura && f.email !== emailPropio ? (
                           <button
                             type="button"
                             onClick={() => void quitarFamiliar(f.id)}
-                            className="min-h-[48px] rounded-xl border-2 border-stone-300 px-3 text-[16px] font-semibold"
+                            className="boton boton--secundario min-h-[48px] px-3 text-[16px]"
                           >
                             Quitar acceso
                           </button>
+                        ) : f.email === emailPropio ? (
+                          <span className="text-[15px] font-bold uppercase tracking-[0.12em] text-tintaSuave">
+                            Tu cuenta
+                          </span>
                         ) : null}
                       </div>
                     </li>
@@ -449,7 +529,7 @@ export default function PaginaAjustes() {
                         onChange={(e) =>
                           setNuevoFamiliar({ ...nuevoFamiliar, nombre: e.target.value })
                         }
-                        className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                        className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-3 text-[18px]"
                         required
                         minLength={2}
                       />
@@ -465,7 +545,7 @@ export default function PaginaAjustes() {
                         onChange={(e) =>
                           setNuevoFamiliar({ ...nuevoFamiliar, email: e.target.value })
                         }
-                        className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                        className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-3 text-[18px]"
                         required
                       />
                     </div>
@@ -482,7 +562,7 @@ export default function PaginaAjustes() {
                             rol: e.target.value as FamiliarPanel['rol']
                           })
                         }
-                        className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                        className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-3 text-[18px]"
                       >
                         <option value="lector">Solo lectura</option>
                         <option value="editor">Puede editar</option>
@@ -493,7 +573,7 @@ export default function PaginaAjustes() {
                   </form>
                 ) : null}
                 {passwordTemporal ? (
-                  <p className="mt-3 break-all rounded-xl bg-amber-50 p-3 text-[18px] text-amber-900">
+                  <p className="mt-3 break-all rounded-xl bg-[#FBF3E2] p-3 text-[18px] text-ambar">
                     Contraseña temporal: {passwordTemporal} — se muestra una sola vez. Que la
                     cambie al entrar, en «Cuenta».
                   </p>
@@ -501,9 +581,9 @@ export default function PaginaAjustes() {
               </Tarjeta>
 
               {!soloLectura ? (
-                <Tarjeta>
-                  <h2 className="text-[24px] font-bold">Exportar y borrar</h2>
-                <p className="mt-1 text-[17px] text-stone-600">
+                <Tarjeta kicker="05 · Tus datos" className="papel--peligro">
+                  <h2 className="text-[24px] font-bold text-error">Exportar y borrar</h2>
+                <p className="mt-1 text-[17px] text-tintaSuave">
                   Puedes llevarte todos los datos o borrarlos por completo. El borrado es
                   irreversible.
                 </p>
@@ -518,7 +598,7 @@ export default function PaginaAjustes() {
                     id="confirmacion"
                     value={confirmacion}
                     onChange={(e) => setConfirmacion(e.target.value)}
-                    className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+                    className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-3 text-[18px]"
                     placeholder={`BORRAR ${carga.datos.persona.nombre}`}
                   />
                   <Boton
@@ -534,20 +614,20 @@ export default function PaginaAjustes() {
               ) : null}
 
               {!soloLectura ? (
-                <Tarjeta>
+                <Tarjeta kicker="06 · Actividad">
                   <h2 className="text-[24px] font-bold">Actividad reciente del panel</h2>
-                <p className="mt-1 text-[17px] text-stone-600">
+                <p className="mt-1 text-[17px] text-tintaSuave">
                   Quién exportó, borró o cambió qué, y cuándo. Se guarda aunque después se borre a
                   la persona.
                 </p>
                 {carga.datos.actividad.length > 0 ? (
                   <ul className="mt-4 space-y-2">
                     {carga.datos.actividad.map((registro) => (
-                      <li key={registro.id} className="rounded-xl bg-stone-50 p-3">
+                      <li key={registro.id} className="rounded-xl bg-papelHondo p-3">
                         <p className="text-[17px] font-semibold">
                           {ETIQUETAS_ACTIVIDAD[registro.accion] ?? registro.accion}
                         </p>
-                        <p className="mt-1 text-[16px] text-stone-600">
+                        <p className="mt-1 text-[16px] text-tintaSuave">
                           {registro.personaId
                             ? `Persona: ${carga.datos?.nombres[registro.personaId] ?? 'ya borrada'} · `
                             : ''}
@@ -558,7 +638,7 @@ export default function PaginaAjustes() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="mt-3 text-[17px] text-stone-600">
+                  <p className="mt-3 text-[17px] text-tintaSuave">
                     Todavía no hay acciones registradas.
                   </p>
                 )}

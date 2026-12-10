@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api, ApiError } from '../../../lib/api'
 import { Boton } from '../../../components/atoms/Boton'
+import { Icono } from '../../../components/atoms/Icono'
+import { MarcoAcceso } from '../../../components/organisms/MarcoAcceso'
 
 export default function PaginaRegistro() {
   const router = useRouter()
@@ -36,32 +38,28 @@ export default function PaginaRegistro() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-4 py-8">
-      <h1 className="text-[32px] font-bold text-teal">Crear la cuenta de la familia</h1>
-      <p className="text-[18px] text-stone-600">
-        Solo la primera cuenta se crea desde aquí. Después, el acceso se pide a quien
-        administra el panel.
-      </p>
-      <form
-        onSubmit={registrar}
-        className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5"
-      >
+    <>
+      <MarcoAcceso
+      titulo="Crear la cuenta de la familia"
+      entrada="Solo la primera cuenta se crea desde aquí. Después, el acceso se pide a quien administra el panel."
+    >
+      <form onSubmit={registrar} className="papel-alto papel-alto--destacado p-6">
         <div>
-          <label className="block text-[18px] font-semibold" htmlFor="nombre">
+          <label className="etiqueta-campo" htmlFor="nombre">
             Tu nombre
           </label>
           <input
             id="nombre"
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
-            className="mt-1 min-h-[56px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+            className="campo"
             autoComplete="name"
             required
             minLength={2}
           />
         </div>
-        <div>
-          <label className="block text-[18px] font-semibold" htmlFor="email">
+        <div className="mt-4">
+          <label className="etiqueta-campo" htmlFor="email">
             Correo electrónico
           </label>
           <input
@@ -69,13 +67,13 @@ export default function PaginaRegistro() {
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 min-h-[56px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+            className="campo"
             autoComplete="username"
             required
           />
         </div>
-        <div>
-          <label className="block text-[18px] font-semibold" htmlFor="password">
+        <div className="mt-4">
+          <label className="etiqueta-campo" htmlFor="password">
             Contraseña
           </label>
           <input
@@ -83,28 +81,45 @@ export default function PaginaRegistro() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 min-h-[56px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+            className="campo"
             autoComplete="new-password"
             required
             minLength={10}
+            aria-describedby="ayuda-password"
           />
-          <p className="mt-1 text-[16px] text-stone-600">Al menos 10 caracteres.</p>
+          <p id="ayuda-password" className="ayuda-campo">
+            Al menos 10 caracteres.
+          </p>
         </div>
         {error ? (
-          <p role="alert" className="text-[18px] font-semibold text-error">
+          <p
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-xl border border-[#E7C4C0] bg-[#F9EAE8] p-3 text-[17px] font-bold text-error"
+          >
+            <Icono nombre="nube" tamano={20} className="mt-0.5 shrink-0" />
             {error}
           </p>
         ) : null}
-        <Boton variante="primario" grande className="w-full" type="submit" disabled={cargando}>
+        <Boton
+          variante="primario"
+          grande
+          className="mt-5 w-full"
+          type="submit"
+          disabled={cargando}
+        >
           {cargando ? 'Creando…' : 'Crear cuenta'}
         </Boton>
       </form>
-      <p className="text-[17px] text-stone-600">
+      <p className="mt-6 text-[17px] text-tintaSuave">
         ¿Ya tienes cuenta?{' '}
-        <Link href="/admin/login" className="font-semibold text-teal underline">
+        <Link
+          href="/admin/login"
+          className="font-bold text-teal underline decoration-terracota/50 decoration-2 underline-offset-4 hover:decoration-terracota"
+        >
           Entrar
         </Link>
       </p>
-    </main>
+    </MarcoAcceso>
+    </>
   )
 }

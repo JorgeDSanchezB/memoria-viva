@@ -7,6 +7,7 @@ import type {
   TurnoDTO
 } from '@memoria-viva/shared'
 import { api, ApiError } from '../../lib/api'
+import { Icono } from '../../components/atoms/Icono'
 import { usarReconocimiento, usarVoz } from '../../lib/voz'
 
 export default function PaginaElla() {
@@ -31,6 +32,20 @@ export default function PaginaElla() {
   const topeDuracion = useRef<number | null>(null)
   const [grabando, setGrabando] = useState(false)
   const [avisoAudio, setAvisoAudio] = useState<string | null>(null)
+  /**
+   * Leer la pregunta en voz alta es una ayuda, no una imposición: si hay un
+   * lector de pantalla o la persona prefiere silencio, se apaga y se recuerda.
+   */
+  const [vozActiva, setVozActiva] = useState(true)
+
+  useEffect(() => {
+    try {
+      const guardado = window.localStorage.getItem('mv_voz_activa')
+      if (guardado !== null) setVozActiva(guardado !== 'no')
+    } catch {
+      // Almacenamiento bloqueado: se queda con el valor por defecto.
+    }
+  }, [])
 
   const maxDuracionTurnoMs = config?.limites.maxDuracionTurnoMs ?? 60000
   const maxBytesAudio = config?.limites.maxBytesAudio ?? 5 * 1024 * 1024
@@ -63,6 +78,15 @@ export default function PaginaElla() {
         [...lista.items].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       )
     } catch (motivo) {
+      // No es lo mismo un enlace roto que una red caída: si no hay conexión,
+      // pedir otro enlace no arregla nada y asusta a quien lo lee.
+      const sinRed = typeof navigator !== 'undefined' && navigator.onLine === false
+      if (sinRed || motivo instanceof TypeError) {
+        setError(
+          'Parece que no hay conexión. Lo que has contado sigue guardado: inténtalo cuando vuelva la red.'
+        )
+        return
+      }
       setError(
         motivo instanceof ApiError && motivo.status !== 401
           ? motivo.message
@@ -125,9 +149,24 @@ export default function PaginaElla() {
   useEffect(() => {
     if (pregunta && pregunta !== ultimaPregunta.current) {
       ultimaPregunta.current = pregunta
+      if (vozActiva) voz.hablar(pregunta)
+    }
+  }, [pregunta, voz, vozActiva])
+
+  const cambiarVoz = (): void => {
+    const siguiente = !vozActiva
+    setVozActiva(siguiente)
+    try {
+      window.localStorage.setItem('mv_voz_activa', siguiente ? 'si' : 'no')
+    } catch {
+      // Sin almacenamiento: solo cambia para esta visita.
+    }
+    if (!siguiente) {
+      voz.parar()
+    } else if (pregunta) {
       voz.hablar(pregunta)
     }
-  }, [pregunta, voz])
+  }
 
   useEffect(() => {
     if (!pendiente || !sesion) return
@@ -297,27 +336,51 @@ export default function PaginaElla() {
     return ''
   })()
 
+  const escuchando = reconocimiento.activo || grabando
+
   return (
-    <div className="ella flex h-dvh flex-col overflow-hidden bg-crema">
-      <header className="border-b border-stone-200 bg-white px-4 py-3">
-        <div className="flex flex-col items-start gap-1">
-          <p className="text-[24px] font-bold leading-tight">{nombre}</p>
+    <div className="ella sala relative flex min-h-dvh flex-col">
+      <span className="arco" aria-hidden="true" />
+
+      <header className="relative z-10 mx-auto w-full max-w-[680px] px-5 pb-2 pt-4">
+        <p className="text-[24px] leading-tight text-tintaSuave">Conversación de hoy</p>
+        <p className="font-display text-[30px] font-semibold leading-tight text-tinta">
+          {nombre}
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2.5">
           {config?.demo ? (
-            <span className="rounded-full bg-amber-100 px-3 py-1 text-[24px] font-semibold leading-tight text-amber-900">
+            <span className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#E8D6AC] bg-[#F7EDD8] px-3 py-1 text-[24px] font-bold leading-tight text-ambar">
+              <span className="punto punto--ambar" aria-hidden="true" />
               Modo demo
             </span>
           ) : null}
+          <button
+            type="button"
+            aria-pressed={vozActiva}
+            onClick={cambiarVoz}
+            className="boton boton--secundario whitespace-nowrap px-3 text-[24px]"
+            title={vozActiva ? 'Silenciar la lectura en voz alta' : 'Leer las preguntas en voz alta'}
+          >
+            <Icono nombre="altavoz" tamano={24} />
+            <span>{vozActiva ? 'Voz sí' : 'Voz no'}</span>
+          </button>
         </div>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col justify-center gap-4 overflow-hidden px-4 py-3">
+      <main
+        id="contenido"
+        className="relative z-10 mx-auto flex min-h-0 w-full max-w-[680px] flex-1 flex-col items-center gap-5 overflow-y-auto px-5 py-4 text-center [justify-content:safe_center]"
+      >
         {error ? (
-          <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4">
+          <div
+            role="alert"
+            className="w-full max-w-md rounded-2xl border border-[#E7C4C0] bg-[#F9EAE8] p-4 text-left"
+          >
             <p className="text-[24px] font-semibold text-error">{error}</p>
             <button
               type="button"
               onClick={() => void cargar()}
-              className="mt-3 min-h-[64px] rounded-2xl bg-error px-4 text-[24px] font-semibold text-white"
+              className="boton boton--secundario mt-3 min-h-[64px] border-error/50 px-5 text-[24px] text-error"
             >
               Reintentar
             </button>
@@ -325,70 +388,103 @@ export default function PaginaElla() {
         ) : null}
 
         {acompanado ? (
-          <p className="rounded-2xl bg-tealClaro p-3 text-[24px] text-teal">
-            Modo acompañado. Pasa el dispositivo a {nombre}. Cuando termine, pulsa &quot;Devolver&quot;.
+          <p className="w-full max-w-md rounded-2xl border border-[#C9DED1] bg-tealClaro/80 p-4 text-[24px] leading-snug text-teal">
+            Modo acompañado. Pasa el dispositivo a {nombre}. Cuando termine, pulsa
+            &quot;Devolver&quot;.
           </p>
         ) : null}
 
         {!cerrada ? (
           <>
-            <p className="texto-secundario">La entrevistadora pregunta</p>
-            <h1 aria-live="polite">{pregunta}</h1>
+            <p className="text-[24px] leading-tight text-tintaSuave/90">
+              La entrevistadora pregunta
+            </p>
+            <h1 aria-live="polite" className="max-w-[20ch] text-balance">
+              {pregunta}
+            </h1>
+            <span className="filete w-24" aria-hidden="true">
+              <span />
+            </span>
+            {escuchando ? (
+              <p role="status" className="texto-secundario flex items-center gap-3">
+                <span className="flex items-end gap-1" aria-hidden="true">
+                  <span className="onda-barra" />
+                  <span className="onda-barra onda-barra--dos" />
+                  <span className="onda-barra onda-barra--tres" />
+                </span>
+                Te escucho…
+              </p>
+            ) : null}
             {estadoTexto ? (
               <p role="status" className="texto-secundario">
                 {estadoTexto}
               </p>
             ) : null}
             {ultimoUsuario?.transcripcion ? (
-              <p className="rounded-2xl bg-white p-3 text-[24px] text-stone-700">
+              <p className="dicho w-full max-w-md px-4 py-3 text-[24px] leading-snug text-tinta">
+                <span className="mb-1 block text-[24px] font-bold text-terracota">Lo que contaste</span>
                 Dijiste: {ultimoUsuario.transcripcion}
               </p>
             ) : null}
             {audioError ? (
-              <p role="alert" className="text-[24px] text-error">
+              <p role="alert" className="text-[24px] font-semibold text-error">
                 {audioError}
               </p>
             ) : null}
             {avisoAudio ? (
-              <p role="status" className="text-[24px] text-stone-700">
+              <p role="status" className="text-[24px] text-tintaSuave">
                 {avisoAudio}
               </p>
             ) : null}
           </>
         ) : (
           <div className="space-y-4">
-            <h1>Hemos terminado por hoy.</h1>
-            <p className="texto-secundario">Gracias por contarme tu historia. Puedes volver cuando quieras.</p>
+            <h1 className="text-balance">Hemos terminado por hoy.</h1>
+            <span className="filete mx-auto w-24" aria-hidden="true">
+              <span />
+            </span>
+            <p className="texto-secundario mx-auto max-w-[26ch] text-balance">
+              Gracias por contarme tu historia. Puedes volver cuando quieras.
+            </p>
           </div>
         )}
       </main>
 
-      <footer className="space-y-3 border-t border-stone-200 bg-white px-4 py-3">
+      <footer className="pie-seguro relative z-10 mt-auto border-t border-linea/80 bg-papelAlto/80 backdrop-blur-sm">
+        <div className="mx-auto w-full max-w-[680px] px-4 pt-4">
         {!cerrada ? (
           <>
             <button
               type="button"
               data-accion-primaria
               onClick={alternarHablar}
-              disabled={enviando || pendiente}
-              className="flex min-h-[64px] w-full items-center justify-center rounded-2xl bg-teal px-6 text-[28px] font-bold text-white hover:bg-[#0b3f27] disabled:opacity-60"
+              disabled={enviando || pendiente || confirmandoCierre || Boolean(error)}
+              aria-pressed={escuchando}
+              className={`boton relative w-full overflow-hidden px-6 ${
+                escuchando ? 'boton--grabando' : 'boton--primario'
+              }`}
             >
-              {reconocimiento.activo || grabando ? 'Parar' : 'Hablar'}
+              <Icono nombre={escuchando ? 'parar' : 'micro'} tamano={28} />
+              <span>{escuchando ? 'Parar' : 'Hablar'}</span>
             </button>
-            <div className="grid grid-cols-2 gap-2">
+            {!confirmandoCierre ? (
+            <div className="mt-3 grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => voz.hablar(pregunta)}
-                className="min-h-[64px] rounded-2xl border-2 border-tinta px-3 text-[24px] font-semibold"
+                className="boton boton--secundario px-3"
               >
-                Repetir
+                <Icono nombre="repetir" tamano={24} />
+                <span>Repetir</span>
               </button>
               <button
                 type="button"
                 onClick={() => setEscribiendo((v) => !v)}
-                className="min-h-[64px] rounded-2xl border-2 border-tinta px-3 text-[24px] font-semibold"
+                aria-pressed={escribiendo}
+                className="boton boton--secundario px-3"
               >
-                Escribir
+                <Icono nombre="teclado" tamano={24} />
+                <span>Escribir</span>
               </button>
               <button
                 type="button"
@@ -400,9 +496,10 @@ export default function PaginaElla() {
                   })
                 }}
                 aria-pressed={acompanado}
-                className="min-h-[64px] rounded-2xl border-2 border-tinta px-3 text-[24px] font-semibold"
+                className="boton boton--secundario px-3"
               >
-                {acompanado ? 'Devolver' : 'Acompañar'}
+                <Icono nombre="personas" tamano={24} />
+                <span>{acompanado ? 'Devolver' : 'Acompañar'}</span>
               </button>
               <button
                 type="button"
@@ -410,49 +507,51 @@ export default function PaginaElla() {
                   setConfirmandoCierre(true)
                   voz.hablar('¿Quieres cerrar la conversación? Pulsa Sí, cerrar, para confirmar.')
                 }}
-                className="min-h-[64px] rounded-2xl border-2 border-tinta px-3 text-[24px] font-semibold"
+                className="boton boton--secundario px-3"
               >
-                Cerrar
+                <Icono nombre="libro" tamano={24} />
+                <span>Cerrar</span>
               </button>
             </div>
+            ) : null}
             {confirmandoCierre ? (
-              <div className="rounded-2xl bg-amber-50 p-3">
-                <p className="text-[24px] font-semibold text-amber-900">
+              <div className="mt-3 rounded-2xl border border-[#E8D6AC] bg-[#FBF3E2] p-4">
+                <p className="text-[24px] font-semibold text-ambar">
                   ¿Quieres cerrar la conversación?
                 </p>
-                <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="mt-3 grid grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => {
                       setConfirmandoCierre(false)
                       void cerrarSesion()
                     }}
-                    className="min-h-[64px] rounded-2xl bg-amber-900 px-3 text-[24px] font-semibold text-white"
+                    className="boton boton--secundario border-error/50 px-3 text-error"
                   >
                     Sí, cerrar
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmandoCierre(false)}
-                    className="min-h-[64px] rounded-2xl border-2 border-tinta px-3 text-[24px] font-semibold"
+                    className="boton boton--secundario px-3"
                   >
                     Seguir
                   </button>
                 </div>
               </div>
             ) : null}
-            {cierreSugerido ? (
+            {cierreSugerido && !confirmandoCierre ? (
               <button
                 type="button"
                 onClick={() => void cerrarSesion()}
-                className="min-h-[64px] w-full rounded-2xl bg-amber-100 px-4 text-[24px] font-semibold text-amber-900"
+                className="boton boton--secundario mt-3 w-full border-terracota/40 bg-terracotaClaro/60 px-4 text-terracota"
               >
                 Cerrar y descansar
               </button>
             ) : null}
-            {escribiendo ? (
+            {escribiendo && !confirmandoCierre ? (
               <form
-                className="space-y-2"
+                className="mt-3 space-y-2"
                 onSubmit={(evento) => {
                   evento.preventDefault()
                   if (texto.trim()) void enviar(texto.trim(), null)
@@ -465,12 +564,9 @@ export default function PaginaElla() {
                   id="respuesta"
                   value={texto}
                   onChange={(evento) => setTexto(evento.target.value)}
-                  className="min-h-[96px] w-full rounded-2xl border-2 border-tinta p-3 text-[24px]"
+                  className="campo min-h-[104px] resize-none text-[24px]"
                 />
-                <button
-                  type="submit"
-                  className="min-h-[64px] w-full rounded-2xl border-2 border-tinta px-4 text-[24px] font-semibold"
-                >
+                <button type="submit" className="boton boton--secundario w-full px-4">
                   Enviar
                 </button>
               </form>
@@ -481,11 +577,13 @@ export default function PaginaElla() {
             type="button"
             data-accion-primaria
             onClick={() => void iniciarNueva()}
-            className="min-h-[64px] w-full rounded-2xl bg-teal px-6 text-[28px] font-bold text-white"
+            className="boton boton--primario w-full px-6"
           >
-            Nueva conversación
+            <Icono nombre="flecha" tamano={26} />
+            <span>Nueva conversación</span>
           </button>
         )}
+        </div>
       </footer>
     </div>
   )

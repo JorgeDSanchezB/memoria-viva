@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { api, ApiError } from '../../../lib/api'
 import { Boton } from '../../../components/atoms/Boton'
+import { Icono } from '../../../components/atoms/Icono'
+import { MarcoAcceso } from '../../../components/organisms/MarcoAcceso'
 
 export default function PaginaLogin() {
   const router = useRouter()
@@ -37,14 +39,14 @@ export default function PaginaLogin() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 px-4 py-8">
-      <h1 className="text-[32px] font-bold text-teal">Panel de familia</h1>
-      <p className="text-[18px] text-stone-600">
-        Entra para acompañar, revisar y exportar la historia de tu familiar.
-      </p>
-      <form onSubmit={entrar} className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5">
+    <>
+      <MarcoAcceso
+      titulo="Panel de familia"
+      entrada="Entra para acompañar, revisar y exportar la historia de tu familiar."
+    >
+      <form onSubmit={entrar} className="papel-alto papel-alto--destacado p-6">
         <div>
-          <label className="block text-[18px] font-semibold" htmlFor="email">
+          <label className="etiqueta-campo" htmlFor="email">
             Correo electrónico
           </label>
           <input
@@ -53,12 +55,12 @@ export default function PaginaLogin() {
             autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 min-h-[56px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+            className="campo"
             required
           />
         </div>
-        <div>
-          <label className="block text-[18px] font-semibold" htmlFor="password">
+        <div className="mt-4">
+          <label className="etiqueta-campo" htmlFor="password">
             Contraseña
           </label>
           <input
@@ -67,28 +69,48 @@ export default function PaginaLogin() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 min-h-[56px] w-full rounded-xl border-2 border-stone-300 px-3 text-[18px]"
+            className="campo"
             required
           />
         </div>
         {error ? (
-          <p role="alert" className="text-[18px] font-semibold text-error">
+          <p
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-xl border border-[#E7C4C0] bg-[#F9EAE8] p-3 text-[17px] font-bold text-error"
+          >
+            <Icono nombre="nube" tamano={20} className="mt-0.5 shrink-0" />
             {error}
           </p>
         ) : null}
-        <Boton variante="primario" grande className="w-full" type="submit" disabled={cargando}>
+        <Boton
+          variante="primario"
+          grande
+          type="submit"
+          disabled={cargando}
+          className="mt-5 w-full"
+        >
           {cargando ? 'Entrando…' : 'Entrar'}
         </Boton>
       </form>
-      <p className="rounded-xl bg-tealClaro p-3 text-[16px] text-teal">
-        En modo demo puedes entrar con familia@memoriaviva.local y la contraseña familiar-demo-2026.
+
+      <p className="mt-5 flex items-start gap-2.5 rounded-2xl border border-linea bg-papelHondo/60 p-4 text-[16px] text-tintaSuave">
+        <Icono nombre="chispa" tamano={18} className="mt-0.5 shrink-0 text-terracota" />
+        <span>
+          En modo demo puedes entrar con <strong className="text-tinta">familia@memoriaviva.local</strong>{' '}
+          y la contraseña <strong className="text-tinta">familiar-demo-2026</strong>.
+        </span>
       </p>
-      <p className="text-[17px] text-stone-600">
+
+      <p className="mt-6 text-[17px] text-tintaSuave">
         ¿Primera vez?{' '}
-        <Link href="/admin/registro" className="font-semibold text-teal underline">
+        <Link
+          href="/admin/registro"
+          className="font-bold text-teal underline decoration-terracota/50 decoration-2 underline-offset-4 hover:decoration-terracota"
+        >
           Crear la cuenta de la familia
         </Link>
       </p>
-    </main>
+    </MarcoAcceso>
+    </>
   )
 }
