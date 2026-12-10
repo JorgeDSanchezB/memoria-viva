@@ -13,7 +13,7 @@ npm install
 npx playwright install chromium   # solo la primera vez
 npm run build          # shared + api + web
 npm test               # pruebas Vitest de la API
-npm run test:e2e       # pruebas Playwright (conversación, panel, ajustes, libro, axe)
+npm run test:e2e       # pruebas Playwright (conversación, panel, ajustes, libro, axe, seguridad, service worker)
 npm run config:validate
 npm run audio:purge -w @memoria-viva-api   # purga manual del audio caducado
 ```
@@ -57,10 +57,13 @@ apps/api/src/services     casos de uso
 apps/api/src/http         rutas, esquemas, plugins, app
 apps/api/prisma           esquema, migración y seed
 apps/web/src/app          /ella y /admin
+apps/web/src/middleware   cabeceras de seguridad y CSP con nonce
+apps/web/public/sw.js     service worker (precache de la shell)
 apps/web/e2e              pruebas Playwright
 config                    límites, preguntas, tipos, alertas, esquema JSON
-docs/decisions            ADR 001-012
+docs/decisions            ADR 001-015
 docs/api                  OpenAPI
+docs/amenazas.md          modelo de amenazas
 ```
 
 ## Convenciones de nombres
@@ -82,74 +85,62 @@ docs/api                  OpenAPI
 - Modelo y precio de IA configurables (ADR 010).
 - Extensión por esquema y renderizadores (ADR 011).
 - Cursor opaco y virtualización (ADR 012).
+- Pruebas de integración sin Docker en este entorno (ADR 013).
+- Blindaje anti-abuso: CSP con nonce, límites por ruta y bloqueo de login (ADR 014).
+- El JWT del panel sigue en `localStorage`, con CSP y sin puntos de inyección (ADR 015).
 
 ## Registro de fases
 
 | Fase | Estado | Evidencia |
 | --- | --- | --- |
-| 1. Plan estratégico | Completada | README, ADR 001-012 |
+| 1. Plan estratégico | Completada | README, ADR 001-015 |
 | 2. Modelado de datos | Completada | `prisma/schema.prisma`, migración, JSON Schema |
 | 3. Contratos API | Completada | `docs/api/openapi.yaml`, rutas y esquemas Zod |
 | 4. Inserción extensibles | Completada | `RecuerdoFactory`, validador de esquema, pruebas |
 | 5. Renderizado dinámico | Completada | `renderers.tsx`, lista virtual, pruebas E2E |
 | 6. Código | Completada | build y pruebas ejecutadas |
 | 7. Endurecimiento | Completada | audio multipart, onboarding, alertas externas, fotos, libro narrado, `/health`, OpenAPI y privacidad |
-| 8. Deuda y seguridad | En curso | purga de audio, dependencias y E2E de Ajustes/Libro hechos; axe, service worker y blindaje anti-abuso pendientes (ver traspaso) |
+| 8. Deuda y seguridad | Completada | purga de audio, dependencias, E2E de Ajustes/Libro, axe, service worker y blindaje anti-abuso. Queda por verificar el despliegue real (ver traspaso) |
 
 ## Estado de verificación
 
-Última verificación completa: commit `9cbdb05`.
+Última verificación completa: commit `f049f97`.
 
-- `npm test`: 60 pruebas pasadas en ese commit. Después se añadieron las pruebas de retención y de respuesta del redactor: el código declara 68 casos en 17 archivos, **sin recuento ejecutado desde entonces**.
-- `npm run test:e2e`: 10 pruebas pasadas en ese commit (390×844, 768×1024 y 1280×800). Hoy hay 15 casos declarados en 6 specs —el de viewports se repite en tres tamaños, así que son 17 ejecuciones—. Ajustes y Libro pasaron antes de commitearse; **la suite completa con axe y con el cambio de paralelismo no se ha vuelto a ejecutar**.
-- `npm run build`: shared, API y web compilaban en `9cbdb05`. Tras el cambio de contraste y del helper de login **no se ha vuelto a compilar**.
+- `npm run build`: shared, API y web compilan (Next 16.5.1 con Turbopack).
+- `npm test`: 78 pruebas en 18 archivos, todas pasan.
+- `npm run test:e2e`: 22 ejecuciones en 8 specs, todas pasan. Son 20 casos declarados en 7 specs más los 2 del proyecto `service-worker` (el de viewports se repite en tres tamaños más una comprobación extra).
 - `npm run config:validate`: configuración y entorno válidos.
+- `npm audit`: 6 avisos, todos en `vitest`/`vite` (herramientas de prueba, no se despliegan).
+- CSP con nonce: comprobada sobre el HTML servido, no solo sobre la cabecera. Todas las etiquetas `<script>` llevan el nonce de la respuesta (`apps/web/e2e/seguridad.spec.ts`).
+- Origen de confianza detrás del proxy: comprobado con la API en `127.0.0.1:3001` y el navegador en `localhost:3000`. El proxy de Next conserva el anfitrión público, así que la acción del panel pasa; el mismo acceso con un `Origin` ajeno recibe `403`.
 - `docker compose up --build`: **no verificado en este entorno** porque Docker no está disponible. El compose y los Dockerfiles están escritos y revisados estáticamente; la verificación se reproduce con los comandos del README. La migración `20261209120000_capitulo_texto` tampoco se ha aplicado contra un PostgreSQL real.
 - Proveedor real: `IA_PROVIDER=tokenharbor` verificado con una llamada de ida y vuelta (modelo `deepseek-v4.1-flash:free`); la cuenta no tiene saldo para modelos de pago.
-- `npm audit`: 6 avisos, todos en `vitest`/`vite` (herramientas de prueba, no se despliegan).
+- Service worker: verificado con el navegador, incluida la apertura de `/ella` sin red y la comprobación de que nada de `/api/` queda en la caché.
+- Contadores de límites y de bloqueo de login: viven en memoria del proceso. Probados con una sola instancia; no se ha probado con varias.
 
-## Traspaso: trabajo en curso (2026-12-09)
+## Traspaso: estado del trabajo (2026-12-09)
 
-### Hecho y subido a `main`
+### Cerrado y subido a `main`
 
-- **Purga automática de audio.** `retencion.audioDias` (365 por defecto) en `config/limits.yaml`; `ServicioRetencion` borra el audio caducado por lotes y conserva la transcripción. Corre en el worker al arrancar y cada 6 h, y por CLI con `audio:purge`. `0` desactiva la purga.
-- **Dependencias.** Next 14.2.18 → 16.5.1 con React 19 (el parche de la rama 14 seguía con RCE crítico), Fastify 5.12, Zod 4.6.7, y subidas de aws-sdk, ajv, bullmq, yaml, tsx, vitest, playwright y postcss. BullMQ 5.81 ya no acepta una instancia de ioredis: se le pasan opciones derivadas de `REDIS_URL`.
-- **E2E de Ajustes y Libro.** 4 pruebas: consentimiento, enlace de dispositivo, exportación JSON y borrado total con confirmación exacta; generación de libro, capítulos narrados y descarga de HTML y PDF. Las pruebas crean su propia persona y la borran al terminar.
-
-### Sin commitear (en el árbol de trabajo)
-
-Trabajo de **axe / accesibilidad**, a medias y sin verificar:
-
-- `apps/web/e2e/accesibilidad.spec.ts` (nuevo): 4 pruebas con `AxeBuilder` sobre `/ella`, `/admin/login`, `/admin`, `/admin/recuerdos`, `/admin/libro` y `/admin/ajustes`. Solo falla con impacto `critical` o `serious` y vuelca selector, HTML y resumen del fallo.
-- `@axe-core/playwright` añadido a devDependencies de `@memoria-viva/web`.
-- `text-stone-500` → `text-stone-600` en `admin/page.tsx`, `admin/recuerdos/page.tsx`, `admin/libro/page.tsx`, `admin/ajustes/page.tsx`, `renderers.tsx` y `ListaRecuerdosVirtual.tsx`, para pasar el contraste AA del texto secundario.
-- `apps/web/playwright.config.ts`: `workers: 2` (un solo proceso de API detrás) y una copia temporal de `config/` con `rateLimitLoginPerMin: 200` y `rateLimitGeneralPerMin: 5000`, porque las specs en paralelo agotaban el límite pensado para producción. El resto de límites queda igual.
-- `apps/web/e2e/helpers.ts`: `loginAdmin` ya no rellena el formulario; hace `POST /api/v1/auth/login` y siembra el token con `addInitScript`. El login por interfaz competía con el rate limit y volvía las pruebas intermitentes.
-
-**Riesgo de este estado:** hay cambios de UI y de infraestructura de pruebas sin compilar ni ejecutar. Antes de seguir, correr `npm run build`, `npm test` y `npm run test:e2e` y confirmar que las 17 ejecuciones pasan.
+- **Fase 8.1 — axe y suite estable.** `accesibilidad.spec.ts` con 4 pruebas sobre `/ella`, `/admin/login`, `/admin`, `/admin/recuerdos`, `/admin/libro` y `/admin/ajustes`, sin violaciones graves ni críticas. Se corrigió el contraste AA del texto secundario y se estabilizó la suite en paralelo: `workers: 2`, copia temporal de `config/` con los límites de rate limit holgados y login por API en `helpers.ts`. El spec de virtualización ahora fija la persona de demostración, que era la causa de su intermitencia.
+- **Fase 8.2 — service worker y PWA.** Precache de la shell pública, navegaciones a red primero, estáticos cache-first. Nada de `/api/` se cachea y el panel con sesión no se precachea. Registro solo en producción. El proyecto de Playwright `service-worker` es el único que no bloquea el service worker.
+- **Fase 8.3 — blindaje anti-abuso.** CSP con nonce por petición (sin `unsafe-inline` para scripts), HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` y `Permissions-Policy` con el micrófono solo en `/ella`; límites por ruta para login, registro, turnos y subidas; bloqueo progresivo de login por cuenta y por IP; validación de `Origin`/`Referer` en lo que cambia estado; tope temprano por `content-length`; `404` uniforme para audio y fotos ajenos; `docs/amenazas.md`; ADR 014 y 015.
 
 ### Pendiente, en este orden
 
-1. **Cerrar axe (fase 8.1).** Compilar, ejecutar la suite completa, corregir las violaciones serias que queden y hacer commit. Si alguna violación viene de un componente compartido, arreglarlo en el átomo y no en cada página.
-2. **Service worker y PWA (fase 8.2).** No existe: hay `manifest` e iconos, pero nada de caché. Precache de la shell, `network-first` para datos, nunca cachear respuestas autenticadas del panel ni audio, y registro solo en producción.
-3. **Blindaje anti-abuso (fase 8.3).** Es la parte que el usuario pidió expresamente y no se ha empezado:
-   - CSP real: hoy `helmet` va con `contentSecurityPolicy: false`.
-   - HSTS, `X-Content-Type-Options`, `Referrer-Policy` y `Permissions-Policy` (micrófono solo en `/ella`).
-   - Límites por ruta además del global: login, registro, turnos y subidas.
-   - Bloqueo progresivo de login por cuenta e IP, no solo el contador por minuto.
-   - Validación de `Origin`/`Referer` en las rutas que mutan estado.
-   - Topes de tamaño por endpoint y rechazo temprano de `content-length` absurdo.
-   - Revisar el JWT en `localStorage` (hoy es el mayor riesgo XSS) y valorar cookie `httpOnly` + `SameSite`.
-   - Proteger `/api/v1/audio/{ref}` y `/api/v1/fotos/...` contra enumeración y acceso cruzado entre personas.
-   - `docs/amenazas.md` con el modelo de amenazas: hackers, trolls, usuario abusivo y familia con acceso legítimo pero mal uso.
-4. **Riesgo abierto que no depende del código.** Nadie ha ejecutado `docker compose up --build` ni aplicado las migraciones contra un PostgreSQL real. Es lo primero que hay que hacer antes de enseñar esto a una familia.
+1. **Verificar el despliegue real (bloqueante).** Nadie ha ejecutado `docker compose up --build` ni aplicado las migraciones contra un PostgreSQL real. Es lo primero que hay que hacer antes de enseñar esto a una familia. Reproducción en el README y en `docs/informe-arbitro.md`.
+2. **Migrar el JWT del panel a cookie `httpOnly` + `SameSite` (ADR 015).** Es el mayor riesgo que queda. Exige protección CSRF, decidir el sitio del panel y de la API, y rehacer el flujo del enlace de dispositivo, que hoy pasa el token en `?t=`.
+3. **Registro de auditoría del panel.** Hoy no se guarda quién exportó, borró o cambió qué, ni cuándo. Es la carencia más importante para el mal uso interno (`docs/amenazas.md`, perfil 3).
+4. **Caducidad de los enlaces de dispositivo.** `crearDispositivo` los crea con `expiresAt: null`: si se copia la URL del móvil, vale para siempre hasta que se revoque. Añadir caducidad y mostrarla en Ajustes.
+5. **Contadores compartidos.** Si la API pasa a más de una instancia, los límites y el bloqueo de login necesitan Redis en vez de memoria.
+6. **Tope diario de turnos por persona.** Solo si aparece abuso; hoy basta el tope por sesión.
 
 ### Cómo retomar
 
 ```bash
 cd memoria-viva
-git status                 # verá los cambios de axe sin commitear
+git log --oneline -5
 npm run build && npm test && npm run test:e2e
 ```
 
-Si la suite pasa, commitear axe y seguir con la fase 8.2.
+Con Docker disponible, empezar por el punto 1 del pendiente: `cp .env.example .env && docker compose up --build`.
