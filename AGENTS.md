@@ -140,15 +140,16 @@ docs/amenazas.md          modelo de amenazas
 | 6. Código | Completada | build y pruebas ejecutadas |
 | 7. Endurecimiento | Completada | audio multipart, onboarding, alertas externas, fotos, libro narrado, `/health`, OpenAPI y privacidad |
 | 8. Deuda y seguridad | Completada | purga de audio, dependencias, E2E de Ajustes/Libro, axe, service worker y blindaje anti-abuso. Queda por verificar el despliegue real (ver traspaso) |
+| 9. Sistema de diseño | Completada | revisión adversarial en 390x844 y 1280x800, tokens y escala tipográfica, `/ella` sin desbordes, panel/libro/ajustes con orilla común y columna de margen |
 
 ## Estado de verificación
 
-Última verificación completa: commit `6454748`. Build, 99 pruebas de API, 24
-ejecuciones E2E y `config:validate` se ejecutaron de verdad antes de ese commit.
+Última verificación completa: tras la fase 9. Build, 99 pruebas de API y 30
+ejecuciones E2E (1 omitida, el spec de capturas) ejecutadas de verdad.
 
 - `npm run build`: shared, API y web compilan (Next 16.5.1 con Turbopack).
 - `npm test`: 99 pruebas en 25 archivos, todas pasan.
-- `npm run test:e2e`: 24 ejecuciones en 9 specs, todas pasan. Son 22 casos declarados en 8 specs más los 2 del proyecto `service-worker` (el de viewports se repite en tres tamaños más una comprobación extra).
+- `npm run test:e2e`: 30 ejecuciones pasan y 1 se omite (el spec de capturas). Incluye axe, seguridad, service worker y los tres tamaños de `/ella`.
 - `npm run config:validate`: configuración y entorno válidos.
 - `npm audit`: 6 avisos, todos en `vitest`/`vite` (herramientas de prueba, no se despliegan).
 - CSP con nonce: comprobada sobre el HTML servido, no solo sobre la cabecera. Todas las etiquetas `<script>` llevan el nonce de la respuesta (`apps/web/e2e/seguridad.spec.ts`).
@@ -169,6 +170,15 @@ ejecuciones E2E y `config:validate` se ejecutaron de verdad antes de ese commit.
 - **Fase 8.1 — axe y suite estable.** `accesibilidad.spec.ts` con 4 pruebas sobre `/ella`, `/admin/login`, `/admin`, `/admin/recuerdos`, `/admin/libro` y `/admin/ajustes`, sin violaciones graves ni críticas. Se corrigió el contraste AA del texto secundario y se estabilizó la suite en paralelo: `workers: 2`, copia temporal de `config/` con los límites de rate limit holgados y login por API en `helpers.ts`. El spec de virtualización ahora fija la persona de demostración, que era la causa de su intermitencia.
 - **Fase 8.2 — service worker y PWA.** Precache de la shell pública, navegaciones a red primero, estáticos cache-first. Nada de `/api/` se cachea y el panel con sesión no se precachea. Registro solo en producción. El proyecto de Playwright `service-worker` es el único que no bloquea el service worker.
 - **Fase 8.3 — blindaje anti-abuso.** CSP con nonce por petición (sin `unsafe-inline` para scripts), HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` y `Permissions-Policy` con el micrófono solo en `/ella`; límites por ruta para login, registro, turnos y subidas; bloqueo progresivo de login por cuenta y por IP; validación de `Origin`/`Referer` en lo que cambia estado; tope temprano por `content-length`; `404` uniforme para audio y fotos ajenos; `docs/amenazas.md`; ADR 014 y 015.
+
+### Fase 9 — Sistema de diseño (cerrada y verificada)
+
+- **Lenguaje visual.** Tokens nuevos en `globals.css` y `tailwind.config.ts`: papel alto, tinta tenue, línea fuerte, sombras en capas, curvas y escala fluida (`.t-hero`, `.t-titulo`, `.t-seccion`, `.eyebrow`, `.folio`). Superficies `.hoja`, `.hoja--alzada` y `.hoja--regla`; `Sello` para las iniciales; reglas de pelo en lugar de cajas repetidas. Atkinson Hyperlegible para lectura y Fraunces para titulares. Regla 8 intacta en `/ella`: 24 px de texto y 64 px de controles.
+- **`/ella`.** Se eliminó la marca de agua que manchaba la pregunta cuando el pie crecía. Escribir ya no añade un panel debajo de los mandos: los sustituye, con `Enviar` como único acción primaria y `Volver a hablar` como secundario. Cabe entero a 390x844, con o sin teclado. `text-balance` evita el nombre huérfano.
+- **Acceso.** La portada izquierda cambia los arcos que cruzaban el titular por una luz suave y un canto dorado; el titular baja a 4 líneas equilibradas. La marca es un círculo relleno que se invierte sobre el verde.
+- **Panel y páginas.** Misma orilla izquierda en `/admin`, Recuerdos, Libro y Ajustes (comprobado en el DOM: 80 px en los cuatro). El panel reserva un hueco con borde discontinuo para «Lo que contó» y alinea las cifras. Libro gana una columna de margen con «Cómo se arma»; Ajustes gana un índice anclado de seis secciones. La ficha de portada dejó de repetir el mismo aviso.
+- **Árbitro adversarial.** Cuatro rondas de capturas a 390x844 y 1280x800, revisadas buscando específicamente artefactos, desalineación, ritmo roto y jerarquía débil. Correcciones derivadas: degradados sin anillos grises, `min-height: 100dvh`, arcos fuera del texto, títulos partidos por palabra en la semilla y timeline sin filete suelto con un solo turno.
+- **Accesibilidad.** El enlace de marca dejó el `aria-label` que no coincidía con su texto visible. `prefers-reduced-motion` ahora anula también los retardos de animación, y `accesibilidad.spec.ts` mide con movimiento reducido para no medir colores a media transición.
 
 ### Cerrado después de la fase 8 (pendiente local, ya verificado)
 

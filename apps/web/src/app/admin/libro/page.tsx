@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import type { CapituloDTO, LibroDTO, PersonaDTO } from '@memoria-viva/shared'
 import { api, ApiError, descargar } from '../../../lib/api'
 import { useCarga } from '../../../lib/useCarga'
@@ -88,15 +89,17 @@ export default function PaginaLibro() {
   return (
     <>
       <NavAdmin />
-      <main id="contenido" className="mx-auto max-w-4xl px-4 pb-16 pt-8">
-        <header className="mb-6">
+      <main id="contenido" className="mx-auto max-w-6xl px-4 pb-16 pt-8">
+        <header className="entra mb-8 border-b border-linea pb-5">
           <p className="eyebrow">Capítulos de una vida</p>
-          <h1 className="titulo-display mt-1 text-[38px] sm:text-[44px]">Libro de recuerdos</h1>
+          <h1 className="t-titulo mt-1.5">Libro de recuerdos</h1>
           <p className="prosa mt-2">
             El libro se arma con los recuerdos validados. Puedes descargarlo en HTML para leerlo o
             en PDF para imprimirlo y regalarlo.
           </p>
         </header>
+        <div className="grid gap-x-14 gap-y-9 lg:grid-cols-[minmax(0,1fr)_264px]">
+          <div className="min-w-0">
         <Estado cargando={carga.cargando} error={carga.error} onReintentar={carga.recargar}>
           {carga.datos ? (
             <div className="space-y-6">
@@ -110,10 +113,6 @@ export default function PaginaLibro() {
               ) : null}
 
               <Tarjeta variante="destacada" className="relative overflow-hidden">
-                <span
-                  className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full border border-linea"
-                  aria-hidden="true"
-                />
                 <p className="eyebrow">Portada</p>
                 <div className="mt-3 flex flex-wrap items-end justify-between gap-6">
                   <div>
@@ -143,6 +142,19 @@ export default function PaginaLibro() {
                 </div>
               </Tarjeta>
 
+              {!carga.datos.libro ? (
+                <p className="text-[16px] leading-relaxed text-tintaSuave">
+                  Se genera con los recuerdos marcados como listos. Si queda alguno por revisar,{' '}
+                  <Link
+                    href="/admin/recuerdos"
+                    className="whitespace-nowrap font-bold text-teal underline decoration-terracota/40 decoration-2 underline-offset-4"
+                  >
+                    valídalo en Recuerdos
+                  </Link>
+                  .
+                </p>
+              ) : null}
+
               {carga.datos.libro ? (
                 <>
                   {!soloLectura ? (
@@ -156,11 +168,9 @@ export default function PaginaLibro() {
                     </div>
                   ) : null}
                   <Tarjeta>
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h2 className="text-[22px] font-bold text-tinta">Capítulos</h2>
-                      <p className="text-[15px] font-bold uppercase tracking-[0.12em] text-tintaSuave">
-                        {carga.datos.capitulos.length} en total
-                      </p>
+                    <div className="flex items-baseline justify-between gap-3 border-b border-linea pb-3">
+                      <h2 className="t-seccion">Capítulos</h2>
+                      <p className="folio">{carga.datos.capitulos.length} en total</p>
                     </div>
                     {carga.datos.capitulos.length === 0 ? (
                       <p className="mt-3 text-[17px] text-tintaSuave">
@@ -208,6 +218,50 @@ export default function PaginaLibro() {
             </div>
           ) : null}
         </Estado>
+          </div>
+
+          {/* Columna de margen: el pie de página del libro, como en un impreso. */}
+          <aside className="lg:border-l lg:border-linea lg:pl-8">
+            <p className="eyebrow">Cómo se arma</p>
+            <ol className="mt-4 divide-y divide-linea border-y border-linea">
+              {[
+                [
+                  '01',
+                  'Recuerdos validados',
+                  'Lo que ella contó y la familia revisó. Nada entra sin pasar por ahí.'
+                ],
+                [
+                  '02',
+                  'Capítulos por etapa',
+                  'Cada etapa de su vida se escribe en primera persona, con sus palabras.'
+                ],
+                [
+                  '03',
+                  'Un libro para regalar',
+                  'HTML para leer en el móvil, PDF para imprimir y encuadernar.'
+                ]
+              ].map(([numero, titulo, detalle]) => (
+                <li key={numero} className="flex gap-3 py-4">
+                  <span className="numero-display shrink-0 pt-0.5 text-[15px] text-terracota/80">
+                    {numero}
+                  </span>
+                  <span>
+                    <span className="block text-[16px] font-bold leading-snug text-tinta">
+                      {titulo}
+                    </span>
+                    <span className="mt-1 block text-[14px] leading-relaxed text-tintaSuave">
+                      {detalle}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-5 text-[14px] leading-relaxed text-tintaTenue">
+              El PDF respeta la maqueta del libro: portada, capítulos y colofón con la fecha de
+              entrega.
+            </p>
+          </aside>
+        </div>
       </main>
     </>
   )

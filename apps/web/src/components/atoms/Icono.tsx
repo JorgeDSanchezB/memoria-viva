@@ -20,6 +20,8 @@ export type NombreIcono =
   | 'ojo'
   | 'nube'
   | 'altavoz'
+  | 'chapa'
+  | 'salir'
 
 const TRAZOS: Record<NombreIcono, React.ReactNode> = {
   micro: (
@@ -112,6 +114,20 @@ const TRAZOS: Record<NombreIcono, React.ReactNode> = {
       <path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" />
       <path d="M15.5 9a4.2 4.2 0 0 1 0 6" />
       <path d="M18 6.5a8 8 0 0 1 0 11" />
+    </>
+  ),
+  chapa: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="M4 17l4.5-4.5 3.5 3.5 3-3L20 17" />
+    </>
+  ),
+  salir: (
+    <>
+      <path d="M13.5 4.5H7A1.8 1.8 0 0 0 5.2 6.3v11.4A1.8 1.8 0 0 0 7 19.5h6.5" />
+      <path d="M10.5 12h9" />
+      <path d="M16.5 8.8 19.7 12l-3.2 3.2" />
     </>
   )
 }

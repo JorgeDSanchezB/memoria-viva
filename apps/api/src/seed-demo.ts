@@ -88,7 +88,13 @@ export async function sembrarDemo(
     const tipo = tipos[i % tipos.length]
     const etapa = etapas[i % etapas.length]
     const atributos: Record<string, unknown> = {
-      titulo: `${textos[i % textos.length].split('.')[0].slice(0, 60)}`,
+      titulo: (() => {
+        // Cortar a 60 caracteres partía palabras por la mitad y el listado
+        // parecía roto. Se corta en el último espacio y se marca la elipsis.
+        const frase = textos[i % textos.length].split('.')[0]
+        if (frase.length <= 60) return frase
+        return `${frase.slice(0, 60).replace(/\s+\S*$/, '')}…`
+      })(),
       descripcion: textos[i % textos.length],
       etapa,
       fecha: `19${51 + (i % 40)}-0${1 + (i % 9)}-1${i % 9}`,

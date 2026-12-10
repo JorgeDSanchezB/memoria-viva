@@ -68,9 +68,9 @@ export default function PaginaCuenta() {
     <>
       <NavAdmin />
       <main id="contenido" className="mx-auto max-w-2xl px-4 pb-16 pt-8">
-        <header className="mb-6">
+        <header className="entra mb-7 border-b border-linea pb-5">
           <p className="eyebrow">Tu acceso</p>
-          <h1 className="titulo-display mt-1 text-[38px] sm:text-[44px]">Tu cuenta</h1>
+          <h1 className="t-titulo mt-1.5">Tu cuenta</h1>
           <p className="prosa mt-2">
             Aquí ves con qué cuenta has entrado y puedes cambiar la contraseña cuando quieras.
           </p>

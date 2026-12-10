@@ -2,34 +2,61 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ---------------------------------------------------------------------------
-   Tokens
-   Papel, tinta y verde de cuaderno. El terracota marca lo secundario y el
-   dorado solo aparece en filetes y focos, nunca en texto pequeño.
---------------------------------------------------------------------------- */
+/* ===========================================================================
+   Memoria Viva — sistema visual
+   ---------------------------------------------------------------------------
+   La interfaz se piensa como un libro de archivo familiar: papel cálido,
+   tinta, un verde de cuaderno de campo y un terracota de sello. Los filetes
+   hacen el trabajo de estructura que en otras interfaces harían las sombras;
+   la sombra solo aparece cuando algo se levanta de verdad.
+
+   Reglas que no se negocian:
+   - /ella nunca baja de 24 px de texto ni de 64 px de alto de control.
+   - Ningún texto informativo baja de 4,5:1 de contraste.
+   - El dorado y el terracota no se usan para texto pequeño sobre papel.
+   - Todo movimiento respeta prefers-reduced-motion.
+=========================================================================== */
+
 :root {
+  /* Papel */
   --papel: #faf5ec;
   --papel-hondo: #f1e8d9;
-  --papel-alto: #fffcf6;
+  --papel-alto: #fffdf8;
+  --papel-velado: #f6efe2;
+
+  /* Tinta */
   --tinta: #1b1a15;
   --tinta-suave: #4a463c;
-  --linea: #e3d9c8;
-  /* Frontera de controles: 3,5:1 sobre papel y 3,7:1 sobre papel alto.
-     La línea decorativa puede ser tenue; un campo o un botón, no. */
+  --tinta-tenue: #6a6355;
+
+  /* Líneas: la decorativa puede ser tenue, la de un control no. */
+  --linea: #e5dbc9;
+  --linea-fuerte: #d3c5ae;
   --borde: #8a8172;
+
+  /* Acentos */
   --verde: #0e4b33;
   --verde-hondo: #0a3a27;
   --verde-claro: #e2ede5;
+  --verde-tinta: #123a2b;
   --terracota: #a8451f;
   --terracota-claro: #f6e3d8;
   --dorado: #b8862f;
+  --dorado-claro: #e8d6ac;
+  --ambar: #8a5a12;
   --error: #8b1e1e;
 
-  --sombra-papel: 0 1px 2px rgba(27, 26, 21, 0.04), 0 8px 24px -12px rgba(27, 26, 21, 0.18);
-  --sombra-alzada: 0 2px 4px rgba(27, 26, 21, 0.06), 0 24px 48px -24px rgba(27, 26, 21, 0.3);
-  --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --grano-uno: 32px;
-  --grano-dos: 17px;
+  /* Elevación en capas: contacto, difusión y un filo de luz arriba. */
+  --sombra-1: 0 1px 1px rgba(27, 26, 21, 0.05), 0 2px 6px -3px rgba(27, 26, 21, 0.1);
+  --sombra-2: 0 1px 2px rgba(27, 26, 21, 0.05), 0 10px 24px -14px rgba(27, 26, 21, 0.22);
+  --sombra-3: 0 2px 4px rgba(27, 26, 21, 0.05), 0 32px 64px -32px rgba(27, 26, 21, 0.32);
+  --filo: inset 0 1px 0 rgba(255, 253, 248, 0.9);
+
+  /* Curvas: una para entrar, otra para responder al dedo. */
+  --curva: cubic-bezier(0.22, 0.68, 0.24, 1);
+  --curva-salida: cubic-bezier(0.16, 1, 0.3, 1);
+  --grano-uno: 28px;
+  --grano-dos: 13px;
 }
 
 html {
@@ -39,15 +66,19 @@ html {
 }
 
 body {
+  /* Sin esto, en páginas cortas el degradado se pinta solo sobre la caja del
+     body y aparece una banda horizontal donde termina el contenido. */
+  min-height: 100dvh;
   background-color: var(--papel);
-  /* Grano de papel: puntos casi invisibles, sin imágenes externas. */
-  background-image: radial-gradient(rgba(27, 26, 21, 0.02) 1px, transparent 1px),
-    radial-gradient(rgba(27, 26, 21, 0.014) 1px, transparent 1px);
-  background-size: var(--grano-uno) var(--grano-uno), var(--grano-dos) var(--grano-dos);
-  background-position: 0 0, 9px 11px;
+  /* Grano de papel: dos tramas de puntos casi invisibles, sin imágenes. */
+  background-image: radial-gradient(rgba(27, 26, 21, 0.026) 1px, transparent 1px),
+    radial-gradient(rgba(27, 26, 21, 0.016) 1px, transparent 1px),
+    radial-gradient(120% 80% at 50% -20%, rgba(255, 253, 248, 0.9), rgba(255, 253, 248, 0) 70%);
+  background-size: var(--grano-uno) var(--grano-uno), var(--grano-dos) var(--grano-dos), 100% 100%;
+  background-position: 0 0, 7px 9px, 0 0;
   color: var(--tinta);
   font-family: var(--fuente-texto), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-feature-settings: 'kern' 1, 'liga' 1;
+  font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -60,52 +91,96 @@ body {
 :focus-visible {
   outline: 3px solid var(--terracota);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
-/* ---------------------------------------------------------------------------
+/* ===========================================================================
    Tipografía
---------------------------------------------------------------------------- */
-.titulo-display {
+   Escala fluida: un solo ritmo en móvil y en escritorio, sin saltos.
+=========================================================================== */
+.titulo-display,
+.t-hero,
+.t-titulo,
+.t-seccion {
   font-family: var(--fuente-display), Georgia, 'Times New Roman', serif;
   font-optical-sizing: auto;
+  font-variation-settings: 'SOFT' 18, 'WONK' 0;
   font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.02;
   color: var(--tinta);
+  text-wrap: balance;
 }
 
-.titulo-display em {
+.titulo-display {
+  letter-spacing: -0.022em;
+  line-height: 1.02;
+}
+
+.t-hero {
+  font-size: clamp(2.6rem, 1.6rem + 3.4vw, 4.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.032em;
+}
+
+.t-titulo {
+  font-size: clamp(1.9rem, 1.3rem + 1.6vw, 2.75rem);
+  line-height: 1.06;
+  letter-spacing: -0.026em;
+}
+
+.t-seccion {
+  font-size: clamp(1.25rem, 1.1rem + 0.45vw, 1.5rem);
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  font-weight: 600;
+}
+
+.titulo-display em,
+.t-hero em,
+.t-titulo em {
   font-style: italic;
+  font-variation-settings: 'SOFT' 60, 'WONK' 1;
   color: var(--verde);
 }
 
-.eyebrow {
+.eyebrow,
+.t-meta {
+  font-family: var(--fuente-texto), system-ui, sans-serif;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--tinta-suave);
+  color: var(--tinta-tenue);
 }
 
-/* Sobre fondo verde: la tinta no se lee, hace falta el papel. */
 .eyebrow--claro {
-  color: rgba(255, 252, 246, 0.82);
+  color: rgba(255, 253, 248, 0.8);
 }
 
 .prosa {
-  font-size: 18px;
-  line-height: 1.6;
+  font-size: 1.0625rem;
+  line-height: 1.65;
   color: var(--tinta-suave);
   max-width: 62ch;
+  text-wrap: pretty;
 }
 
 .numero-display {
   font-family: var(--fuente-display), Georgia, serif;
   font-variant-numeric: lining-nums tabular-nums;
+  font-variation-settings: 'SOFT' 0, 'WONK' 0;
   font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1;
+}
+
+/* Capitular: la primera letra de un texto largo, como en un libro. */
+.capitular::first-letter {
+  float: left;
+  font-family: var(--fuente-display), Georgia, serif;
+  font-size: 3.4em;
+  line-height: 0.82;
+  padding: 0.06em 0.09em 0 0;
+  color: var(--verde);
 }
 
 /* Filete con un rombo en el centro: separador de capítulo. */
@@ -113,7 +188,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--linea);
+  color: var(--linea-fuerte);
 }
 .filete::before,
 .filete::after {
@@ -127,58 +202,104 @@ body {
   height: 6px;
   background: var(--dorado);
   transform: rotate(45deg);
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
-/* ---------------------------------------------------------------------------
+/* Regla de sección: línea seca, sin rombo, para separar bloques de trabajo. */
+.regla {
+  border: 0;
+  border-top: 1px solid var(--linea);
+}
+
+/* Folio: el número de página al pie de una hoja. */
+.folio {
+  font-family: var(--fuente-display), Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--tinta-tenue);
+}
+
+/* Lomo: etiqueta vertical, como el tejuelo de un lomo de libro. */
+.lomo {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--tinta-tenue);
+}
+
+/* ===========================================================================
    Superficies
---------------------------------------------------------------------------- */
-.papel-alto {
+=========================================================================== */
+.papel-alto,
+.hoja {
   background: var(--papel-alto);
   border: 1px solid var(--linea);
-  border-radius: 20px;
-  box-shadow: var(--sombra-papel);
+  border-radius: 18px;
+  box-shadow: var(--sombra-1), var(--filo);
 }
 
-.papel-alto--destacado {
-  box-shadow: var(--sombra-alzada);
+.papel-alto--destacado,
+.hoja--alzada {
+  box-shadow: var(--sombra-2), var(--filo);
+}
+
+/* Hoja con regla superior: jerarquía sin caja, para listas y secciones. */
+.hoja--regla {
+  border: 0;
+  border-top: 2px solid var(--tinta);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 /* Una sección que borra o saca datos se ve distinta: no es una tarjeta más. */
 .papel--peligro {
-  background: #fdf6f4;
-  border-color: #e7c4c0;
+  background: #fbf2ec;
+  border-color: #e6c9bb;
 }
 
 .franja {
-  background:
-    linear-gradient(180deg, rgba(255, 252, 246, 0.9), rgba(250, 245, 236, 0.55)),
-    repeating-linear-gradient(
-      90deg,
-      rgba(168, 69, 31, 0.05) 0,
-      rgba(168, 69, 31, 0.05) 1px,
-      transparent 1px,
-      transparent 28px
-    );
+  background: rgba(250, 245, 236, 0.86);
   border-bottom: 1px solid var(--linea);
 }
 
-/* ---------------------------------------------------------------------------
+/* Sello: iniciales dentro de un círculo doble, como un ex libris. */
+.sello {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--verde-claro);
+  color: var(--verde);
+  border: 1px solid rgba(14, 75, 51, 0.28);
+  box-shadow: inset 0 0 0 3px var(--papel-alto), inset 0 0 0 4px rgba(14, 75, 51, 0.18);
+  font-family: var(--fuente-display), Georgia, serif;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* ===========================================================================
    Controles
---------------------------------------------------------------------------- */
+=========================================================================== */
 .boton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  border-radius: 16px;
+  gap: 0.55rem;
+  border-radius: 14px;
   font-weight: 700;
+  text-decoration: none;
   transition:
     background-color 0.18s var(--curva),
     color 0.18s var(--curva),
     border-color 0.18s var(--curva),
     transform 0.14s var(--curva),
-    box-shadow 0.18s var(--curva);
+    box-shadow 0.2s var(--curva);
 }
 .boton:active:not(:disabled) {
   transform: translateY(1px) scale(0.995);
@@ -187,8 +308,8 @@ body {
 /* Grabando: el cambio de estado más importante de /ella no puede ser invisible. */
 .boton--grabando {
   background: var(--terracota);
-  color: #fffcf6;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12), 0 10px 20px -14px rgba(168, 69, 31, 0.9);
+  color: #fffdf8;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12), 0 12px 24px -14px rgba(168, 69, 31, 0.85);
 }
 .boton--grabando:hover:not(:disabled) {
   background: #8e3819;
@@ -210,21 +331,23 @@ body {
 
 .boton--primario {
   background: var(--verde);
-  color: #fffcf6;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12), 0 10px 20px -14px rgba(14, 75, 51, 0.9);
+  color: #fffdf8;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.14), 0 14px 26px -16px rgba(14, 75, 51, 0.9), var(--filo);
 }
 .boton--primario:hover:not(:disabled) {
   background: var(--verde-hondo);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.14), 0 20px 32px -18px rgba(14, 75, 51, 0.95);
 }
 
 .boton--secundario {
-  background: transparent;
+  background: var(--papel-alto);
   color: var(--tinta);
   border: 1.5px solid var(--borde);
+  box-shadow: var(--sombra-1);
 }
 .boton--secundario:hover:not(:disabled) {
-  background: var(--papel-alto);
   border-color: var(--tinta);
+  background: #fffefa;
 }
 
 .boton--fantasma {
@@ -245,20 +368,37 @@ body {
   background: #6f1717;
 }
 
+/* Enlace de texto con flecha que se mueve: navegación sin caja. */
+.enlace-flecha {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+  color: var(--verde);
+  text-decoration: none;
+}
+.enlace-flecha svg {
+  transition: transform 0.2s var(--curva);
+}
+.enlace-flecha:hover svg {
+  transform: translateX(3px);
+}
+
 .campo {
   min-height: 52px;
   width: 100%;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1.5px solid var(--borde);
   background: var(--papel-alto);
   padding: 0.75rem 0.9rem;
   font-size: 18px;
   color: var(--tinta);
-  transition: border-color 0.18s var(--curva), box-shadow 0.18s var(--curva);
+  transition: border-color 0.18s var(--curva), box-shadow 0.18s var(--curva),
+    background-color 0.18s var(--curva);
 }
 .campo::placeholder {
   color: var(--tinta-suave);
-  opacity: 0.85;
+  opacity: 0.8;
 }
 .campo:hover {
   border-color: var(--tinta);
@@ -266,17 +406,20 @@ body {
 .campo:focus {
   outline: none;
   border-color: var(--verde);
-  box-shadow: 0 0 0 4px rgba(14, 75, 51, 0.14);
+  background: #fffefa;
+  box-shadow: 0 0 0 4px rgba(14, 75, 51, 0.13);
 }
 
 /*
  * En el panel quedan campos escritos a mano con Tailwind. Se les da la misma
  * frontera visible que a `.campo` sin reescribir cada formulario.
  */
-.papel-alto :is(input, select, textarea) {
+.papel-alto :is(input, select, textarea),
+.hoja :is(input, select, textarea) {
   border-color: var(--borde);
 }
-.papel-alto :is(input, select, textarea):focus {
+.papel-alto :is(input, select, textarea):focus,
+.hoja :is(input, select, textarea):focus {
   border-color: var(--verde);
 }
 
@@ -294,9 +437,9 @@ body {
   margin-top: 0.3rem;
 }
 
-/* ---------------------------------------------------------------------------
+/* ===========================================================================
    Indicadores y estados
---------------------------------------------------------------------------- */
+=========================================================================== */
 .punto {
   width: 7px;
   height: 7px;
@@ -317,31 +460,68 @@ body {
 }
 
 .esqueleto {
-  border-radius: 12px;
+  border-radius: 10px;
   background: linear-gradient(
     90deg,
-    rgba(27, 26, 21, 0.06) 25%,
-    rgba(27, 26, 21, 0.1) 37%,
-    rgba(27, 26, 21, 0.06) 63%
+    rgba(27, 26, 21, 0.055) 25%,
+    rgba(27, 26, 21, 0.095) 37%,
+    rgba(27, 26, 21, 0.055) 63%
   );
   background-size: 400% 100%;
-  animation: brillo 1.6s linear infinite;
+  animation: brillo 1.8s linear infinite;
 }
 
-/* ---------------------------------------------------------------------------
+/* ===========================================================================
+   Entrada de contenido
+   Una sola coreografía: lo que aparece sube 8 px y se asienta. Con
+   reduced-motion se desactiva más abajo.
+=========================================================================== */
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.entra {
+  animation: entra 0.55s var(--curva-salida) both;
+}
+.entra--1 {
+  animation-delay: 0.05s;
+}
+.entra--2 {
+  animation-delay: 0.12s;
+}
+.entra--3 {
+  animation-delay: 0.19s;
+}
+.entra--4 {
+  animation-delay: 0.26s;
+}
+.entra--5 {
+  animation-delay: 0.33s;
+}
+
+/* ===========================================================================
    /ella: la conversación. Texto mínimo 24 px y botones de 64 px (regla 8).
---------------------------------------------------------------------------- */
+=========================================================================== */
 .ella {
   font-size: 24px;
-  line-height: 1.4;
+  line-height: 1.42;
 }
 
 .ella h1 {
   font-family: var(--fuente-display), Georgia, serif;
-  font-size: clamp(30px, 7.4vw, 42px);
-  line-height: 1.16;
+  font-size: clamp(34px, 9.2vw, 48px);
+  line-height: 1.1;
   font-weight: 500;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.022em;
+  font-variation-settings: 'SOFT' 24, 'WONK' 1;
+  text-wrap: balance;
 }
 
 .ella .texto-secundario {
@@ -355,7 +535,7 @@ body {
 
 .ella .boton--primario,
 .ella .boton--grabando {
-  border-radius: 20px;
+  border-radius: 18px;
   font-size: 26px;
   letter-spacing: 0.01em;
 }
@@ -366,35 +546,65 @@ body {
   min-height: 64px;
 }
 
-/* Sala: el fondo cálido con un arco de luz detrás de la pregunta. */
+/*
+ * Sala: papel cálido con un arco de luz detrás de la pregunta. El arco es la
+ * firma de la pantalla; sin él, esto sería un formulario más.
+ */
 .sala {
   background:
-    radial-gradient(120% 60% at 50% 0%, rgba(226, 237, 229, 0.9), transparent 60%),
-    radial-gradient(90% 50% at 50% 100%, rgba(246, 227, 216, 0.55), transparent 65%),
+    radial-gradient(118% 58% at 50% -2%, rgba(223, 236, 226, 0.95), rgba(223, 236, 226, 0) 66%),
+    radial-gradient(95% 50% at 50% 104%, rgba(245, 224, 212, 0.72), rgba(245, 224, 212, 0) 68%),
     var(--papel);
 }
 
 .arco {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 58%;
-  background: radial-gradient(70% 100% at 50% 0%, rgba(255, 252, 246, 0.95), transparent 70%);
-  border-bottom: 1px solid rgba(227, 217, 200, 0.7);
-  border-radius: 0 0 45% 45% / 0 0 28% 28%;
+  height: 72%;
+  background: radial-gradient(
+    62% 96% at 50% 2%,
+    rgba(255, 253, 248, 0.95),
+    rgba(255, 253, 248, 0) 70%
+  );
+  -webkit-mask-image: linear-gradient(180deg, #000 55%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(180deg, #000 55%, rgba(0, 0, 0, 0) 100%);
   pointer-events: none;
 }
 
 /* Onda del micrófono mientras escucha. */
+@keyframes ondas {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.5;
+  }
+  70% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes brillo {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
 .onda {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  border: 2px solid rgba(14, 75, 51, 0.5);
-  animation: ondas 2.2s ease-out infinite;
+  border: 2px solid rgba(14, 75, 51, 0.45);
+  animation: ondas 2.4s ease-out infinite;
   pointer-events: none;
 }
 .onda--dos {
-  animation-delay: 0.7s;
+  animation-delay: 0.8s;
 }
 
 /* Tres barras que laten mientras el micrófono está abierto. */
@@ -427,9 +637,46 @@ body {
 
 /* Burbuja de lo que ya se ha contado. */
 .dicho {
-  background: rgba(255, 252, 246, 0.85);
+  background: rgba(255, 253, 248, 0.9);
   border: 1px solid var(--linea);
-  border-radius: 18px;
+  border-left: 3px solid var(--terracota);
+  border-radius: 14px;
+}
+
+/* Barra de acciones secundarias: una retícula de filetes, no cuatro cajas. */
+.acciones-ella {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border: 1.5px solid var(--linea-fuerte);
+  border-radius: 16px;
+  background: var(--linea);
+  overflow: hidden;
+}
+.acciones-ella > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 72px;
+  padding: 10px 8px;
+  background: rgba(255, 253, 248, 0.94);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--tinta-suave);
+  transition: background-color 0.16s var(--curva), color 0.16s var(--curva);
+}
+/* En pantallas muy estrechas el icono sobra: el texto manda y no cabe todo. */
+@media (max-width: 340px) {
+  .acciones-ella > button svg {
+    display: none;
+  }
+}
+
+.acciones-ella > button:hover,
+.acciones-ella > button[aria-pressed='true'] {
+  background: var(--papel-velado);
+  color: var(--tinta);
 }
 
 /* El pie respeta la zona segura del iPhone (barra de gestos). */
@@ -443,7 +690,7 @@ body {
   left: 12px;
   top: -80px;
   z-index: 100;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--verde);
   color: var(--papel-alto);
   padding: 14px 20px;
@@ -456,9 +703,9 @@ body {
   top: 12px;
 }
 
-/* ---------------------------------------------------------------------------
+/* ===========================================================================
    Movimiento
---------------------------------------------------------------------------- */
+=========================================================================== */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -467,17 +714,19 @@ body {
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
   }
   .onda {
     display: none;
   }
 }
 
-/* ---------------------------------------------------------------------------
+/* ===========================================================================
    Impresión (exportaciones y páginas sueltas)
---------------------------------------------------------------------------- */
+=========================================================================== */
 @media print {
   .no-imprimir {
     display: none;

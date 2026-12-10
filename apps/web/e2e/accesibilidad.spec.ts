@@ -11,6 +11,10 @@ const TOKEN_DISPOSITIVO = 'demo-dispositivo-madre-2026'
 
 /** Solo falla con lo que de verdad rompe el uso: crítico y serio. */
 async function analizar(page: Parameters<typeof test>[0]['page'], nombre: string) {
+  // Las animaciones de entrada dejan el texto a medias durante ~330 ms; medir
+  // el contraste en ese instante da falsos positivos. El modo movimiento
+  // reducido es, además, el que deben ver quienes lo piden.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const resultado = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze()

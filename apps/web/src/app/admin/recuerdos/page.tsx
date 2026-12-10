@@ -14,6 +14,7 @@ import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
 import { Estado, EstadoVacio, Tarjeta } from '../../../components/atoms/Tarjeta'
 import { Boton } from '../../../components/atoms/Boton'
+import { Icono } from '../../../components/atoms/Icono'
 import { ListaRecuerdosVirtual } from '../../../components/organisms/ListaRecuerdosVirtual'
 import { RecuerdoRenderer } from '../../../components/recuerdos/renderers'
 
@@ -194,10 +195,15 @@ export default function PaginaRecuerdos() {
     <>
       <NavAdmin />
       <main id="contenido" className="mx-auto max-w-6xl px-4 pb-16 pt-8">
-        <header className="mb-6">
-          <p className="eyebrow">Curaduría</p>
-          <h1 className="titulo-display mt-1 text-[38px] sm:text-[44px]">Recuerdos</h1>
-          <p className="prosa mt-2">
+        <header className="entra mb-7 border-b border-linea pb-5">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="eyebrow">Curaduría</p>
+              <h1 className="t-titulo mt-1.5">Recuerdos</h1>
+            </div>
+            <p className="folio pb-1">Archivo · {carga.datos ? items.length : '—'}</p>
+          </div>
+          <p className="prosa mt-3">
             Revisa lo que se ha contado, corrige lo que haga falta y valida antes de que
             entre en el libro.
           </p>
@@ -216,18 +222,17 @@ export default function PaginaRecuerdos() {
               ) : null}
 
               {!soloLectura ? (
-              <Tarjeta variante="destacada">
-                <h2 className="text-[22px] font-bold">Añadir un recuerdo</h2>
-                <form onSubmit={crear} className="mt-3 grid gap-3 sm:grid-cols-2">
+              <Tarjeta variante="destacada" titulo="Añadir un recuerdo" kicker="A mano">
+                <form onSubmit={crear} className="grid gap-3.5 sm:grid-cols-2">
                   <div>
-                    <label className="block text-[17px] font-semibold" htmlFor="tipo">
+                    <label className="etiqueta-campo" htmlFor="tipo">
                       Tipo
                     </label>
                     <select
                       id="tipo"
                       value={nuevo.tipo}
                       onChange={(e) => setNuevo({ ...nuevo, tipo: e.target.value })}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-2 text-[17px]"
+                      className="campo mt-1"
                     >
                       {carga.datos.config.tipos.map((tipo) => (
                         <option key={tipo.id} value={tipo.id}>
@@ -237,14 +242,14 @@ export default function PaginaRecuerdos() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[17px] font-semibold" htmlFor="etapa">
+                    <label className="etiqueta-campo" htmlFor="etapa">
                       Etapa
                     </label>
                     <select
                       id="etapa"
                       value={nuevo.etapa}
                       onChange={(e) => setNuevo({ ...nuevo, etapa: e.target.value })}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-2 text-[17px]"
+                      className="campo mt-1"
                     >
                       {carga.datos.config.etapas.map((etapa) => (
                         <option key={etapa.id} value={etapa.id}>
@@ -254,40 +259,50 @@ export default function PaginaRecuerdos() {
                     </select>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[17px] font-semibold" htmlFor="titulo">
+                    <label className="etiqueta-campo" htmlFor="titulo">
                       Título
                     </label>
                     <input
                       id="titulo"
                       value={nuevo.titulo}
                       onChange={(e) => setNuevo({ ...nuevo, titulo: e.target.value })}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-3 text-[17px]"
+                      className="campo mt-1"
                       required
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[17px] font-semibold" htmlFor="descripcion">
+                    <label className="etiqueta-campo" htmlFor="descripcion">
                       Historia
                     </label>
                     <textarea
                       id="descripcion"
                       value={nuevo.descripcion}
                       onChange={(e) => setNuevo({ ...nuevo, descripcion: e.target.value })}
-                      className="mt-1 min-h-[96px] w-full rounded-xl border-2 border-linea px-3 text-[17px]"
+                      className="campo mt-1 min-h-[96px]"
                       required
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[17px] font-semibold" htmlFor="foto">
+                    <span className="etiqueta-campo" id="etiqueta-foto">
                       Foto (opcional)
+                    </span>
+                    {/* El selector nativo habla en inglés y no se puede vestir:
+                        se esconde y se usa una etiqueta con forma de botón. */}
+                    <label
+                      htmlFor="foto"
+                      className="boton boton--secundario mt-1 min-h-[52px] w-full cursor-pointer border-dashed px-4 text-[17px]"
+                    >
+                      <Icono nombre="chapa" tamano={20} />
+                      <span>{foto ? 'Cambiar la foto' : 'Añadir una foto'}</span>
+                      <input
+                        id="foto"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={subirFoto}
+                        className="sr-only"
+                        aria-describedby="etiqueta-foto"
+                      />
                     </label>
-                    <input
-                      id="foto"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={subirFoto}
-                      className="mt-1 min-h-[52px] w-full rounded-xl border-2 border-linea px-3 py-3 text-[16px]"
-                    />
                     {subiendoFoto ? (
                       <p className="mt-1 text-[15px] text-tintaSuave">Subiendo la foto…</p>
                     ) : null}
@@ -301,7 +316,12 @@ export default function PaginaRecuerdos() {
                     ) : null}
                   </div>
                   <div className="sm:col-span-2">
-                    <Boton variante="primario" type="submit" disabled={creando}>
+                    <Boton
+                      variante="primario"
+                      type="submit"
+                      disabled={creando}
+                      className="w-full"
+                    >
                       {creando ? 'Guardando…' : 'Guardar recuerdo'}
                     </Boton>
                   </div>
@@ -311,16 +331,16 @@ export default function PaginaRecuerdos() {
               </div>
 
               <div className="space-y-5">
-              <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-linea bg-papelAlto/70 p-4">
+              <div className="flex flex-wrap items-end gap-4 border-y border-linea py-4">
                 <div>
-                  <label className="block text-[16px] font-semibold" htmlFor="filtro-estado">
+                  <label className="etiqueta-campo" htmlFor="filtro-estado">
                     Estado
                   </label>
                   <select
                     id="filtro-estado"
                     value={filtroEstado}
                     onChange={(e) => setFiltroEstado(e.target.value)}
-                    className="mt-1 min-h-[48px] rounded-xl border-2 border-linea px-2 text-[17px]"
+                    className="campo mt-1 max-w-[220px]"
                   >
                     <option value="">Todos</option>
                     <option value="listo">Listo</option>
@@ -330,14 +350,14 @@ export default function PaginaRecuerdos() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[16px] font-semibold" htmlFor="filtro-tipo">
+                  <label className="etiqueta-campo" htmlFor="filtro-tipo">
                     Tipo
                   </label>
                   <select
                     id="filtro-tipo"
                     value={filtroTipo}
                     onChange={(e) => setFiltroTipo(e.target.value)}
-                    className="mt-1 min-h-[48px] rounded-xl border-2 border-linea px-2 text-[17px]"
+                    className="campo mt-1 max-w-[220px]"
                   >
                     <option value="">Todos</option>
                     {carga.datos.config.tipos.map((tipo) => (

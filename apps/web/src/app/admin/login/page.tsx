@@ -44,7 +44,7 @@ export default function PaginaLogin() {
       titulo="Panel de familia"
       entrada="Entra para acompañar, revisar y exportar la historia de tu familiar."
     >
-      <form onSubmit={entrar} className="papel-alto papel-alto--destacado p-6">
+      <form onSubmit={entrar} className="hoja hoja--alzada p-6">
         <div>
           <label className="etiqueta-campo" htmlFor="email">
             Correo electrónico
@@ -76,7 +76,7 @@ export default function PaginaLogin() {
         {error ? (
           <p
             role="alert"
-            className="mt-4 flex items-start gap-2 rounded-xl border border-[#E7C4C0] bg-[#F9EAE8] p-3 text-[17px] font-bold text-error"
+            className="mt-4 flex items-start gap-2 rounded-xl border border-[#E7C4C0] border-l-[3px] border-l-error bg-[#F9EAE8] p-3 text-[16px] font-bold leading-snug text-error"
           >
             <Icono nombre="nube" tamano={20} className="mt-0.5 shrink-0" />
             {error}
@@ -93,21 +93,17 @@ export default function PaginaLogin() {
         </Boton>
       </form>
 
-      <p className="mt-5 flex items-start gap-2.5 rounded-2xl border border-linea bg-papelHondo/60 p-4 text-[16px] text-tintaSuave">
-        <Icono nombre="chispa" tamano={18} className="mt-0.5 shrink-0 text-terracota" />
-        <span>
-          En modo demo puedes entrar con <strong className="text-tinta">familia@memoriaviva.local</strong>{' '}
-          y la contraseña <strong className="text-tinta">familiar-demo-2026</strong>.
-        </span>
+      <p className="mt-5 border-l-2 border-dorado/60 pl-3 text-[15px] leading-relaxed text-tintaSuave">
+        <span className="font-bold text-tinta">Modo demo.</span> Entra con{' '}
+        <strong className="font-bold text-tinta">familia@memoriaviva.local</strong> y la contraseña{' '}
+        <strong className="font-bold text-tinta">familiar-demo-2026</strong>.
       </p>
 
-      <p className="mt-6 text-[17px] text-tintaSuave">
+      <p className="mt-7 border-t border-linea pt-5 text-[16px] text-tintaSuave">
         ¿Primera vez?{' '}
-        <Link
-          href="/admin/registro"
-          className="font-bold text-teal underline decoration-terracota/50 decoration-2 underline-offset-4 hover:decoration-terracota"
-        >
+        <Link href="/admin/registro" className="enlace-flecha text-[16px] underline decoration-terracota/40 decoration-2 underline-offset-4 hover:decoration-terracota">
           Crear la cuenta de la familia
+          <Icono nombre="flecha" tamano={16} />
         </Link>
       </p>
     </MarcoAcceso>

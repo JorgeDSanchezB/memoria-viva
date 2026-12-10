@@ -82,6 +82,16 @@ const MESES = [
   'diciembre'
 ]
 
+/** Índice de la página: se ancla a cada sección y solo lista lo que se ve. */
+const INDICE = [
+  { id: 's-personas', numero: '01', nombre: 'Personas', soloEdicion: true },
+  { id: 's-consentimiento', numero: '02', nombre: 'Consentimiento', soloEdicion: true },
+  { id: 's-enlace', numero: '03', nombre: 'Enlace del móvil', soloEdicion: true },
+  { id: 's-acceso', numero: '04', nombre: 'Quién entra', soloEdicion: true },
+  { id: 's-datos', numero: '05', nombre: 'Tus datos', soloEdicion: true },
+  { id: 's-actividad', numero: '06', nombre: 'Actividad', soloEdicion: false }
+]
+
 const ETIQUETA_ROL: Record<string, string> = {
   admin: 'Administra',
   editor: 'Edita',
@@ -308,15 +318,20 @@ export default function PaginaAjustes() {
   return (
     <>
       <NavAdmin />
-      <main id="contenido" className="mx-auto max-w-4xl px-4 pb-16 pt-8">
-        <header className="mb-6">
+      <main id="contenido" className="mx-auto max-w-6xl px-4 pb-16 pt-8">
+        <header className="entra mb-8 border-b border-linea pb-5">
           <p className="eyebrow">Privacidad y cuidado</p>
-          <h1 className="titulo-display mt-1 text-[38px] sm:text-[44px]">Ajustes y privacidad</h1>
+          <h1 className="t-titulo mt-1.5">Ajustes y privacidad</h1>
           <p className="prosa mt-2">
             Aquí decides quién entra, qué se guarda y qué se borra. Nada se comparte con
             terceros sin que lo autorices.
           </p>
         </header>
+        {/* Misma orilla que el resto del panel. La columna se estrecha para que
+            la línea de lectura no pase de ~72 caracteres, y el hueco de la
+            derecha se aprovecha como índice: la página es larga. */}
+        <div className="grid gap-x-14 lg:grid-cols-[minmax(0,720px)_190px]">
+        <div className="min-w-0">
         <Estado cargando={carga.cargando} error={carga.error} onReintentar={carga.recargar}>
           {carga.datos ? (
             <>
@@ -334,8 +349,8 @@ export default function PaginaAjustes() {
               ) : null}
 
               {!soloLectura ? (
-                <Tarjeta kicker="01 · Personas">
-                  <h2 className="text-[24px] font-bold">Añadir otra persona</h2>
+                <Tarjeta variante="regla" className="mb-10" id="s-personas" kicker="01 · Personas">
+                  <h2 className="t-seccion">Añadir otra persona</h2>
                 <p className="mt-1 text-[17px] text-tintaSuave">
                   Cada persona tiene su propia conversación, sus recuerdos y su libro. Cambia
                   entre ellas con el selector de arriba.
@@ -409,8 +424,8 @@ export default function PaginaAjustes() {
               </Tarjeta>
               ) : null}
 
-              <Tarjeta kicker="02 · Consentimiento">
-                <h2 className="text-[24px] font-bold">{carga.datos.persona.nombre}</h2>
+              <Tarjeta variante="regla" className="mb-10" id="s-consentimiento" kicker="02 · Consentimiento">
+                <h2 className="t-seccion">{carga.datos.persona.nombre}</h2>
                 <p className="mt-1 text-[17px] text-tintaSuave">
                   Consentimiento {activo ? 'activo' : 'no activo'}. La persona puede revocarlo en
                   cualquier momento.
@@ -441,8 +456,8 @@ export default function PaginaAjustes() {
                 ) : null}
               </Tarjeta>
 
-              <Tarjeta kicker="03 · Enlace del móvil">
-                <h2 className="text-[24px] font-bold">Enlace del dispositivo</h2>
+              <Tarjeta variante="regla" className="mb-10" id="s-enlace" kicker="03 · Enlace del móvil">
+                <h2 className="t-seccion">Enlace del dispositivo</h2>
                 <p className="mt-1 text-[17px] text-tintaSuave">
                   Ábrelo en el móvil de tu familiar. No hace falta instalar nada.
                 </p>
@@ -487,8 +502,8 @@ export default function PaginaAjustes() {
                 ) : null}
               </Tarjeta>
 
-              <Tarjeta kicker="04 · Quién entra">
-                <h2 className="text-[24px] font-bold">Personas con acceso</h2>
+              <Tarjeta variante="regla" className="mb-10" id="s-acceso" kicker="04 · Quién entra">
+                <h2 className="t-seccion">Personas con acceso</h2>
                 <p className="mt-1 text-[17px] text-tintaSuave">
                   Quién puede entrar al panel. «Solo lectura» sirve para un familiar que quiere
                   ver la historia sin poder cambiarla.
@@ -581,7 +596,7 @@ export default function PaginaAjustes() {
               </Tarjeta>
 
               {!soloLectura ? (
-                <Tarjeta kicker="05 · Tus datos" className="papel--peligro">
+                <Tarjeta id="s-datos" kicker="05 · Tus datos" className="papel--peligro mb-10">
                   <h2 className="text-[24px] font-bold text-error">Exportar y borrar</h2>
                 <p className="mt-1 text-[17px] text-tintaSuave">
                   Puedes llevarte todos los datos o borrarlos por completo. El borrado es
@@ -614,8 +629,8 @@ export default function PaginaAjustes() {
               ) : null}
 
               {!soloLectura ? (
-                <Tarjeta kicker="06 · Actividad">
-                  <h2 className="text-[24px] font-bold">Actividad reciente del panel</h2>
+                <Tarjeta variante="regla" className="mb-10" id="s-actividad" kicker="06 · Actividad">
+                  <h2 className="t-seccion">Actividad reciente del panel</h2>
                 <p className="mt-1 text-[17px] text-tintaSuave">
                   Quién exportó, borró o cambió qué, y cuándo. Se guarda aunque después se borre a
                   la persona.
@@ -647,6 +662,32 @@ export default function PaginaAjustes() {
             </>
           ) : null}
         </Estado>
+        </div>
+
+        <aside className="hidden lg:block">
+          <div className="sticky top-24">
+            <p className="eyebrow">Índice</p>
+            <ol className="mt-3 border-t border-linea">
+              {INDICE.filter((entrada) => !entrada.soloEdicion || !soloLectura).map((entrada) => (
+                <li key={entrada.id}>
+                  <a
+                    href={`#${entrada.id}`}
+                    className="flex items-baseline gap-2.5 border-b border-linea/70 py-2.5 text-[14px] leading-snug text-tintaSuave transition-colors hover:text-teal"
+                  >
+                    <span className="numero-display shrink-0 text-[12px] text-terracota/80">
+                      {entrada.numero}
+                    </span>
+                    {entrada.nombre}
+                  </a>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 text-[13px] leading-relaxed text-tintaTenue">
+              Todo lo que cambies aquí queda registrado en la actividad del panel.
+            </p>
+          </div>
+        </aside>
+        </div>
       </main>
     </>
   )

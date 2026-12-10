@@ -32,7 +32,7 @@ export function ListaRecuerdosVirtual({
   return (
     <div
       ref={contenedor}
-      className="h-[58vh] overflow-y-auto rounded-2xl border border-linea bg-papelAlto"
+      className="h-[58vh] overflow-y-auto rounded-2xl border border-linea bg-papelAlto shadow-papel"
       role="list"
       aria-label="Recuerdos"
     >
@@ -52,23 +52,26 @@ export function ListaRecuerdosVirtual({
                 type="button"
                 onClick={() => onSeleccionar(recuerdo)}
                 aria-current={elegido ? 'true' : undefined}
-                className={`flex h-full w-full flex-col items-start gap-1.5 border-b border-linea/70 border-l-4 px-4 py-3 text-left transition-colors ${
+                className={`flex h-full w-full items-start gap-3 border-b border-linea/70 border-l-[3px] px-4 py-3.5 text-left transition-colors ${
                   elegido
                     ? 'border-l-teal bg-tealClaro'
-                    : 'border-l-transparent hover:bg-papelHondo'
+                    : 'border-l-transparent hover:bg-papelHondo/70'
                 }`}
               >
-                <span className="flex w-full items-start justify-between gap-3">
-                  <span className="line-clamp-2 text-[17px] font-bold leading-snug text-tinta">
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-2 block text-[17px] font-bold leading-snug text-tinta">
                     {recuerdo.titulo}
                   </span>
-                  <Etiqueta tono={recuerdo.estado === 'listo' ? 'exito' : 'alerta'} punto>
-                    {recuerdo.estado === 'listo' ? 'Listo' : 'Revisar'}
-                  </Etiqueta>
+                  <span className="mt-2 flex flex-wrap items-center gap-2 text-[15px] text-tintaSuave">
+                    <span className="rounded border border-linea bg-papelHondo/70 px-1.5 py-[1px] text-[11px] font-bold uppercase tracking-[0.08em] text-tintaTenue">
+                      {recuerdo.tipo}
+                    </span>
+                    <span>{formatearFecha(recuerdo.createdAt)}</span>
+                  </span>
                 </span>
-                <span className="text-[16px] text-tintaSuave">
-                  {recuerdo.tipo} · {formatearFecha(recuerdo.createdAt)}
-                </span>
+                <Etiqueta tono={recuerdo.estado === 'listo' ? 'exito' : 'alerta'} punto>
+                  {recuerdo.estado === 'listo' ? 'Listo' : 'Revisar'}
+                </Etiqueta>
               </button>
             </div>
           )

@@ -7,7 +7,7 @@ import { useCarga } from '../../lib/useCarga'
 import { elegirPersona } from '../../lib/persona'
 import { formatearDia, formatearNumero } from '../../lib/formato'
 import { NavAdmin } from '../../components/organisms/NavAdmin'
-import { Tarjeta, Etiqueta, Estado, EstadoVacio } from '../../components/atoms/Tarjeta'
+import { Tarjeta, Etiqueta, Estado, EstadoVacio, Sello } from '../../components/atoms/Tarjeta'
 import { Icono, type NombreIcono } from '../../components/atoms/Icono'
 
 interface Resumen {
@@ -46,28 +46,12 @@ const ACCESOS: Array<{
 
 function Cifra({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   return (
-    <div>
-      <dt className="text-[15px] font-bold uppercase tracking-[0.12em] text-tintaSuave">{etiqueta}</dt>
-      <dd className="numero-display mt-1 text-[26px] text-tinta">{valor}</dd>
+    <div className="px-4 first:pl-0 last:pr-0">
+      <dt className="text-[11px] font-bold uppercase tracking-[0.14em] text-tintaTenue">
+        {etiqueta}
+      </dt>
+      <dd className="numero-display mt-1.5 text-[34px] text-tinta">{valor}</dd>
     </div>
-  )
-}
-
-/** Círculo con las iniciales: retrato sin foto, que es lo que hay. */
-function Iniciales({ nombre }: { nombre: string }) {
-  const iniciales = nombre
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((parte) => parte[0]?.toUpperCase() ?? '')
-    .join('')
-  return (
-    <span
-      className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-[#C9DED1] bg-tealClaro font-display text-[24px] font-semibold text-teal"
-      aria-hidden="true"
-    >
-      {iniciales}
-    </span>
   )
 }
 
@@ -115,7 +99,7 @@ export default function PaginaAdmin() {
   return (
     <>
       <NavAdmin />
-      <main id="contenido" className="mx-auto max-w-6xl px-4 pb-16 pt-8">
+      <main id="contenido" className="mx-auto max-w-6xl px-4 pb-20 pt-7">
         <Estado
           cargando={carga.cargando}
           error={carga.error}
@@ -124,16 +108,14 @@ export default function PaginaAdmin() {
           onReintentar={carga.recargar}
         >
           {persona && resumen ? (
-            <div className="space-y-8">
-              <header className="flex flex-wrap items-end justify-between gap-6">
-                <div className="flex items-center gap-4">
-                  <Iniciales nombre={persona.nombre} />
-                  <div>
+            <div className="space-y-9">
+              <header className="entra flex flex-wrap items-end justify-between gap-6 border-b border-linea pb-6">
+                <div className="flex items-center gap-5">
+                  <Sello nombre={persona.nombre} tamano={76} />
+                  <div className="min-w-0">
                     <p className="eyebrow">Historia de vida</p>
-                    <h1 className="titulo-display mt-1 text-[40px] sm:text-[48px]">
-                      {persona.nombre}
-                    </h1>
-                    <p className="mt-2 text-[16px] text-tintaSuave">
+                    <h1 className="t-hero mt-1.5">{persona.nombre}</h1>
+                    <p className="mt-2.5 text-[16px] text-tintaSuave">
                       {persona.fechaNacimiento
                         ? `Nacida el ${formatearDia(persona.fechaNacimiento)} · `
                         : ''}
@@ -152,41 +134,42 @@ export default function PaginaAdmin() {
                 </Link>
               </header>
 
-              <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
-                <Tarjeta variante="destacada" className="relative overflow-hidden">
-                  <span
-                    className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full border border-linea"
-                    aria-hidden="true"
-                  />
+              <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[1.18fr_0.82fr]">
+                <section className="entra entra--1 relative flex h-full flex-col">
                   <p className="eyebrow">La página en curso</p>
                   {ultimaPregunta ? (
-                    <blockquote className="mt-4 max-w-[26ch] font-display text-[30px] leading-[1.15] text-tinta sm:text-[34px]">
+                    <blockquote className="mt-4 max-w-[24ch] font-display text-[clamp(30px,3.4vw,44px)] font-medium leading-[1.06] tracking-[-0.025em] text-tinta">
                       {ultimaPregunta.texto}
                     </blockquote>
                   ) : (
-                    <p className="mt-4 max-w-[34ch] font-display text-[28px] leading-tight text-tintaSuave">
+                    <p className="mt-4 max-w-[30ch] font-display text-[28px] leading-tight text-tintaSuave">
                       Todavía no ha empezado la primera conversación.
                     </p>
                   )}
-                  <span className="filete mt-6" aria-hidden="true">
+                  <span className="filete mt-7" aria-hidden="true">
                     <span />
                   </span>
                   {ultimaRespuesta?.transcripcion ? (
-                    <div className="dicho mt-5 p-4">
-                      <p className="text-[14px] font-bold uppercase tracking-[0.12em] text-terracota">
+                    <div className="dicho mt-6 p-4">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-terracota">
                         Lo que contó
                       </p>
-                      <p className="mt-1 text-[18px] leading-relaxed text-tinta">
+                      <p className="mt-1.5 text-[18px] leading-relaxed text-tinta">
                         {ultimaRespuesta.transcripcion}
                       </p>
                     </div>
                   ) : (
-                    <p className="mt-5 text-[16px] text-tintaSuave">
-                      Cuando hable, aquí aparecerá lo último que contó, tal cual lo dijo.
-                    </p>
+                    <div className="mt-6 rounded-xl border border-dashed border-lineaFuerte px-4 py-5">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-tintaTenue">
+                        Lo que contó
+                      </p>
+                      <p className="mt-1.5 max-w-[42ch] text-[16px] italic leading-relaxed text-tintaSuave">
+                        Cuando hable, aquí aparecerá lo último que contó, tal cual lo dijo.
+                      </p>
+                    </div>
                   )}
 
-                  <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4">
+                  <dl className="mt-auto flex divide-x divide-linea border-t border-linea pt-5 lg:mt-10">
                     <Cifra etiqueta="Recuerdos" valor={formatearNumero(resumen.recuerdos)} />
                     <Cifra etiqueta="Conversaciones" valor={formatearNumero(resumen.sesiones)} />
                     <Cifra
@@ -196,27 +179,24 @@ export default function PaginaAdmin() {
                       )}
                     />
                   </dl>
-                </Tarjeta>
+                </section>
 
-                <div className="space-y-6">
+                <div className="entra entra--2 space-y-6">
                   <Tarjeta titulo="Estado de hoy" kicker="Ahora">
-                    <ul className="space-y-3">
-                      <li className="flex items-start justify-between gap-3">
+                    <ul className="divide-y divide-linea/80">
+                      <li className="flex items-center justify-between gap-3 py-2.5 first:pt-0">
                         <span className="text-[16px] text-tintaSuave">Consentimiento</span>
-                        <Etiqueta
-                          tono={resumen.consentimientoActivo ? 'exito' : 'error'}
-                          punto
-                        >
+                        <Etiqueta tono={resumen.consentimientoActivo ? 'exito' : 'error'} punto>
                           {resumen.consentimientoActivo ? 'IA permitida' : 'IA bloqueada'}
                         </Etiqueta>
                       </li>
-                      <li className="flex items-start justify-between gap-3">
+                      <li className="flex items-center justify-between gap-3 py-2.5">
                         <span className="text-[16px] text-tintaSuave">Enlace del móvil</span>
                         <Etiqueta tono={resumen.dispositivoActivo ? 'exito' : 'neutral'} punto>
                           {resumen.dispositivoActivo ? 'Enlace activo' : 'Sin enlace'}
                         </Etiqueta>
                       </li>
-                      <li className="flex items-start justify-between gap-3">
+                      <li className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
                         <span className="text-[16px] text-tintaSuave">Alertas pendientes</span>
                         <Etiqueta tono={resumen.alertasPendientes > 0 ? 'alerta' : 'neutral'} punto>
                           {resumen.alertasPendientes > 0
@@ -229,15 +209,23 @@ export default function PaginaAdmin() {
 
                   <Tarjeta titulo="Alertas de bienestar" kicker="Acompañamiento">
                     {alertas.length === 0 ? (
-                      <EstadoVacio icono="escudo" titulo="Sin alertas pendientes">
-                        Si en una conversación aparece una señal de angustia, la verás aquí.
-                      </EstadoVacio>
+                      <div className="flex items-start gap-3 py-1">
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-linea bg-papelHondo text-terracota">
+                          <Icono nombre="escudo" tamano={18} />
+                        </span>
+                        <div>
+                          <p className="text-[17px] font-bold text-tinta">Sin alertas pendientes</p>
+                          <p className="mt-1 text-[15px] leading-relaxed text-tintaSuave">
+                            Si en una conversación aparece una señal de angustia, la verás aquí.
+                          </p>
+                        </div>
+                      </div>
                     ) : (
                       <ul className="space-y-3">
                         {alertas.map((alerta) => (
                           <li
                             key={alerta.id}
-                            className="rounded-2xl border border-[#E8D6AC] bg-[#FBF3E2] p-3"
+                            className="rounded-xl border border-doradoClaro border-l-[3px] border-l-dorado bg-[#FBF3E2] p-3"
                           >
                             <p className="text-[16px] leading-snug text-ambar">{alerta.mensaje}</p>
                           </li>
@@ -248,44 +236,60 @@ export default function PaginaAdmin() {
                 </div>
               </div>
 
-              <section className="grid gap-6 lg:grid-cols-2">
-                <Tarjeta titulo="Accesos rápidos" kicker="Siguiente paso">
-                  <div className="space-y-3">
+              <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[1.18fr_0.82fr]">
+                <section className="entra entra--3">
+                  <p className="eyebrow">Siguiente paso</p>
+                  <h2 className="t-seccion mt-1.5">Accesos rápidos</h2>
+                  <div className="mt-4 border-t border-tinta/85">
                     {ACCESOS.map((acceso) => (
                       <Link
                         key={acceso.href}
                         href={acceso.href}
-                        className="group flex items-start gap-3 rounded-2xl border border-linea bg-papelAlto px-4 py-3 transition-colors hover:border-teal/40 hover:bg-tealClaro/40"
+                        className="group flex items-start gap-3.5 border-b border-linea py-4 transition-colors hover:bg-papelAlto/70"
                       >
-                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-papelHondo text-teal">
+                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-linea bg-papelAlto text-teal transition-colors group-hover:border-teal/35 group-hover:bg-tealClaro">
                           <Icono nombre={acceso.icono} tamano={18} />
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[17px] font-bold text-tinta">
                             {acceso.titulo}
                           </span>
-                          <span className="mt-0.5 block text-[15px] text-tintaSuave">
+                          <span className="mt-0.5 block text-[15px] leading-snug text-tintaSuave">
                             {acceso.detalle}
                           </span>
                         </span>
-                        <span className="mt-1 text-terracota transition-transform group-hover:translate-x-0.5">
+                        <span className="mt-1.5 text-terracota transition-transform group-hover:translate-x-1">
                           <Icono nombre="flecha" tamano={18} />
                         </span>
                       </Link>
                     ))}
                   </div>
-                </Tarjeta>
+                </section>
 
-                <Tarjeta titulo="Últimos turnos" kicker="Transcripción">
+                <section className="entra entra--4 self-start">
+                  <p className="eyebrow">Transcripción</p>
+                  <h2 className="t-seccion mt-1.5">Últimos turnos</h2>
                   {turnos.length === 0 ? (
-                    <EstadoVacio icono="micro" titulo="Todavía no hay turnos">
-                      Aquí irá lo que se diga en la próxima conversación.
-                    </EstadoVacio>
+                    <div className="mt-4">
+                      <EstadoVacio icono="micro" titulo="Todavía no hay turnos">
+                        Aquí irá lo que se diga en la próxima conversación.
+                      </EstadoVacio>
+                    </div>
                   ) : (
-                    <ol className="space-y-4">
+                    <ol
+                      className={`mt-5 space-y-5 pl-5 ${
+                        turnos.length > 1 ? 'border-l border-linea' : ''
+                      }`}
+                    >
                       {turnos.map((turno) => (
-                        <li key={turno.id} className="border-l-2 border-linea pl-4">
-                          <p className="text-[13px] font-bold uppercase tracking-[0.12em] text-tintaSuave">
+                        <li key={turno.id} className="relative">
+                          <span
+                            className={`absolute -left-[25px] top-2 h-2.5 w-2.5 rounded-full border-2 border-papel ${
+                              turno.rol === 'usuaria' ? 'bg-terracota' : 'bg-teal'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-tintaTenue">
                             {turno.rol === 'usuaria' ? 'Ella' : 'Entrevistadora'}
                           </p>
                           <p className="mt-1 text-[17px] leading-relaxed text-tinta">
@@ -295,8 +299,8 @@ export default function PaginaAdmin() {
                       ))}
                     </ol>
                   )}
-                </Tarjeta>
-              </section>
+                </section>
+              </div>
             </div>
           ) : null}
         </Estado>
