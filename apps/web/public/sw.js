@@ -1,0 +1,143 @@
+/*
+ * Service worker de Memoria Viva (fase 8.2).
+ *
+ * Reglas:
+ *  - La shell pública se precachea: la portada y /ella se abren aunque la red
+ *    falle.
+ *  - Nada de /api/ se cachea. Ni audio, ni fotos, ni datos del panel: los
+ *    datos personales van siempre a la red.
+ *  - El panel autenticado no se precachea y sus navegaciones no se guardan.
+ *  - Los estáticos de Next llevan hash en el nombre: cache-first.
+ *  - Cualquier otra petición no se toca.
+ *
+ * Al cambiar el contenido de este archivo hay que subir VERSION para que las
+ * copias viejas se borren al activarse.
+ */
+
+const VERSION = 'mv-v1'
+const CACHE_SHELL = `${VERSION}-shell`
+const CACHE_ESTATICOS = `${VERSION}-estaticos`
+
+/** Únicas rutas cuya navegación se guarda: ninguna es del panel con sesión. */
+const RUTAS_PUBLICAS = new Set(['/', '/ella', '/admin/login', '/admin/registro'])
+
+/** Mínimo imprescindible para abrir la conversación sin red. */
+const SHELL = [
+  '/',
+  '/ella',
+  '/admin/login',
+  '/manifest.webmanifest',
+  '/icon-192.png',
+  '/icon-512.png'
+]
+
+const EXTENSIONES_ESTATICAS = /\.(?:css|js|mjs|png|jpe?g|svg|webp|ico|woff2?|webmanifest)$/i
+
+const SIN_RED = `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sin conexión · Memoria Viva</title>
+<style>
+  body { margin: 0; padding: 2rem; background: #FBF7F0; color: #1C1917;
+         font-family: system-ui, sans-serif; font-size: 24px; line-height: 1.5; }
+  h1 { font-size: 32px; color: #0F5132; }
+</style>
+</head>
+<body>
+<h1>Sin conexión</h1>
+<p>No se pudo cargar esta página. Comprueba la conexión y vuelve a intentarlo.</p>
+<p>La conversación y los recuerdos siguen guardados.</p>
+</body>
+</html>`
+
+self.addEventListener('install', (evento) => {
+  evento.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE_SHELL)
+      // allSettled: que falte un icono no puede impedir la instalación.
+      await Promise.allSettled(SHELL.map((ruta) => cache.add(ruta)))
+      await self.skipWaiting()
+    })()
+  )
+})
+
+self.addEventListener('activate', (evento) => {
+  evento.waitUntil(
+    (async () => {
+      const vigentes = new Set([CACHE_SHELL, CACHE_ESTATICOS])
+      const claves = await caches.keys()
+      await Promise.all(claves.filter((clave) => !vigentes.has(clave)).map((clave) => caches.delete(clave)))
+      await self.clients.claim()
+    })()
+  )
+})
+
+self.addEventListener('fetch', (evento) => {
+  const peticion = evento.request
+  if (peticion.method !== 'GET') return
+
+  const url = new URL(peticion.url)
+  if (url.origin !== self.location.origin) return
+  // La API nunca se cachea: audio, fotos y datos quedan siempre en la red.
+  if (url.pathname.startsWith('/api/')) return
+  if (peticion.headers.has('authorization')) return
+
+  if (peticion.mode === 'navigate') {
+    evento.respondWith(navegacion(peticion, url))
+    return
+  }
+  if (url.pathname.startsWith('/_next/static/') || EXTENSIONES_ESTATICAS.test(url.pathname)) {
+    evento.respondWith(estatico(peticion))
+  }
+})
+
+/**
+ * Navegaciones: red primero, para no servir nunca una versión vieja del panel.
+ * Solo se guarda la copia de las rutas públicas.
+ */
+async function navegacion(peticion, url) {
+  const publica = RUTAS_PUBLICAS.has(url.pathname)
+  try {
+    const respuesta = await fetch(peticion)
+    if (publica && respuesta.ok && respuesta.type === 'basic') {
+      const cache = await caches.open(CACHE_SHELL)
+      await cache.put(peticion, respuesta.clone())
+    }
+    return respuesta
+  } catch (error) {
+    const cache = await caches.open(CACHE_SHELL)
+    const guardada = await cache.match(peticion)
+    if (guardada) return guardada
+    // El panel con sesión no tiene copia: mejor un aviso claro que una
+    // pantalla en blanco.
+    if (!publica) return respuestaSinRed()
+    return (await cache.match('/')) ?? respuestaSinRed()
+  }
+}
+
+/** Estáticos con hash en el nombre: no cambian nunca, se sirven de la copia. */
+async function estatico(peticion) {
+  const cache = await caches.open(CACHE_ESTATICOS)
+  const guardada = await cache.match(peticion)
+  if (guardada) return guardada
+  try {
+    const respuesta = await fetch(peticion)
+    if (respuesta.ok && respuesta.type === 'basic') {
+      await cache.put(peticion, respuesta.clone())
+    }
+    return respuesta
+  } catch (error) {
+    if (guardada) return guardada
+    throw error
+  }
+}
+
+function respuestaSinRed() {
+  return new Response(SIN_RED, {
+    status: 503,
+    statusText: 'Sin conexión',
+    headers: { 'content-type': 'text/html; charset=utf-8' }
+  })
+}

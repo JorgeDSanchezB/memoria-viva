@@ -57,12 +57,29 @@ export default defineConfig({
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:3000',
-    trace: 'retain-on-failure'
+    trace: 'retain-on-failure',
+    // La app se sirve con `next start`, así que para el navegador también es
+    // producción y el service worker se registraría. Se bloquea para que las
+    // pruebas sean deterministas: el service worker no intercepta las
+    // peticiones que las specs simulan con page.route.
+    serviceWorkers: 'block'
   },
   projects: [
     {
       name: 'chromium',
+      testIgnore: /service-worker\.spec\.ts/,
       use: { browserName: 'chromium', viewport: { width: 1280, height: 800 } }
+    },
+    {
+      // El service worker solo se puede probar sin bloquearlo, así que va en su
+      // propio proyecto con `serviceWorkers: allow`.
+      name: 'service-worker',
+      testMatch: /service-worker\.spec\.ts/,
+      use: {
+        browserName: 'chromium',
+        viewport: { width: 390, height: 844 },
+        serviceWorkers: 'allow'
+      }
     }
   ],
   webServer: [
