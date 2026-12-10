@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { seleccionarPersonaDeDemostracion } from './helpers'
 
 async function entrarComoFamiliar(page: Page): Promise<string> {
   const respuesta = await page.request.post('/api/v1/auth/login', {
@@ -14,7 +15,11 @@ async function entrarComoFamiliar(page: Page): Promise<string> {
 test('la lista de 5.000 recuerdos se virtualiza y muestra atributos dinámicos', async ({
   page
 }) => {
-  await entrarComoFamiliar(page)
+  const token = await entrarComoFamiliar(page)
+  // Los 5.000 recuerdos sembrados son de la persona de demostración: se fija
+  // explícitamente porque otras pruebas crean personas y el panel elige la
+  // primera del listado cuando no hay ninguna seleccionada.
+  await seleccionarPersonaDeDemostracion(page, token)
   await page.goto('/admin/recuerdos')
   await expect(page.getByText('50 recuerdos cargados')).toBeVisible({ timeout: 30000 })
 

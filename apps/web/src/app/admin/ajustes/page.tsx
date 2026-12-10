@@ -184,7 +184,7 @@ export default function PaginaAjustes() {
 
               <Tarjeta>
                 <h2 className="text-[24px] font-bold">Añadir otra persona</h2>
-                <p className="mt-1 text-[17px] text-stone-500">
+                <p className="mt-1 text-[17px] text-stone-600">
                   Cada persona tiene su propia conversación, sus recuerdos y su libro. Cambia
                   entre ellas con el selector de arriba.
                 </p>
@@ -220,7 +220,7 @@ export default function PaginaAjustes() {
 
               <Tarjeta>
                 <h2 className="text-[24px] font-bold">{carga.datos.persona.nombre}</h2>
-                <p className="mt-1 text-[17px] text-stone-500">
+                <p className="mt-1 text-[17px] text-stone-600">
                   Consentimiento {activo ? 'activo' : 'no activo'}. La persona puede revocarlo en
                   cualquier momento.
                 </p>
@@ -250,7 +250,7 @@ export default function PaginaAjustes() {
 
               <Tarjeta>
                 <h2 className="text-[24px] font-bold">Enlace del dispositivo</h2>
-                <p className="mt-1 text-[17px] text-stone-500">
+                <p className="mt-1 text-[17px] text-stone-600">
                   Ábrelo en el móvil de tu familiar. No hace falta instalar nada.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -288,7 +288,7 @@ export default function PaginaAjustes() {
 
               <Tarjeta>
                 <h2 className="text-[24px] font-bold">Exportar y borrar</h2>
-                <p className="mt-1 text-[17px] text-stone-500">
+                <p className="mt-1 text-[17px] text-stone-600">
                   Puedes llevarte todos los datos o borrarlos por completo. El borrado es
                   irreversible.
                 </p>

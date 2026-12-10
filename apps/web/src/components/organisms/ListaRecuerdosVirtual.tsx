@@ -51,7 +51,7 @@ export function ListaRecuerdosVirtual({
                   {recuerdo.estado === 'listo' ? 'Listo' : 'Revisar'}
                 </Etiqueta>
               </span>
-              <span className="text-[15px] text-stone-500">
+              <span className="text-[15px] text-stone-600">
                 {recuerdo.tipo} · {formatearFecha(recuerdo.createdAt)}
               </span>
             </button>

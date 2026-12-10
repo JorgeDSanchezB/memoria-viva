@@ -4,13 +4,18 @@ export const ADMIN_EMAIL = 'familia@memoriaviva.local'
 export const ADMIN_PASSWORD = 'familiar-demo-2026'
 
 export async function loginAdmin(page: Page): Promise<string> {
-  await page.goto('/admin/login')
-  await page.getByLabel('Correo electrónico').fill(ADMIN_EMAIL)
-  await page.getByLabel('Contraseña').fill(ADMIN_PASSWORD)
-  await page.getByRole('button', { name: 'Entrar' }).click()
-  await expect(page.getByText('Accesos rápidos')).toBeVisible({ timeout: 20000 })
-  const token = await page.evaluate(() => window.localStorage.getItem('mv_admin_token'))
-  if (!token) throw new Error('El login no dejó token en localStorage.')
+  const respuesta = await page.request.post('/api/v1/auth/login', {
+    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD }
+  })
+  if (respuesta.status() !== 200) {
+    throw new Error(`Login falló: ${respuesta.status()} ${await respuesta.text()}`)
+  }
+  const { token } = (await respuesta.json()) as { token: string }
+  await page.addInitScript((valor) => {
+    window.localStorage.setItem('mv_admin_token', valor)
+  }, token)
+  await page.goto('/admin')
+  await expect(page.getByText('Accesos rápidos')).toBeVisible({ timeout: 30000 })
   return token
 }
 
@@ -54,7 +59,11 @@ export async function activarPersona(page: Page, personaId: string): Promise<voi
   }, personaId)
 }
 
-/** Deja seleccionada la persona sembrada, sin depender del orden del listado. */
+/**
+ * Deja seleccionada la persona sembrada, sin depender del orden del listado.
+ * Se siembra con addInitScript y no con evaluate: así funciona aunque la
+ * página todavía no se haya cargado, como cuando solo se pidió el token.
+ */
 export async function seleccionarPersonaDeDemostracion(page: Page, token: string): Promise<void> {
   const respuesta = await page.request.get('/api/v1/admin/personas?limit=50', {
     headers: { authorization: `Bearer ${token}` }
@@ -62,7 +71,7 @@ export async function seleccionarPersonaDeDemostracion(page: Page, token: string
   const cuerpo = (await respuesta.json()) as { items: Array<{ id: string; nombre: string }> }
   const sembrada = cuerpo.items.find((p) => p.nombre.startsWith('María del Carmen'))
   if (!sembrada) throw new Error('No se encontró la persona de demostración.')
-  await page.evaluate((id) => {
+  await page.addInitScript((id) => {
     window.localStorage.setItem('mv_persona_activa', id)
   }, sembrada.id)
 }

@@ -73,15 +73,15 @@ export default function PaginaAdmin() {
             <>
               <div className="grid gap-4 sm:grid-cols-3">
                 <Tarjeta>
-                  <p className="text-[18px] text-stone-500">Recuerdos</p>
+                  <p className="text-[18px] text-stone-600">Recuerdos</p>
                   <p className="text-[40px] font-bold">{carga.datos.resumen.recuerdos}</p>
                 </Tarjeta>
                 <Tarjeta>
-                  <p className="text-[18px] text-stone-500">Sesiones</p>
+                  <p className="text-[18px] text-stone-600">Sesiones</p>
                   <p className="text-[40px] font-bold">{carga.datos.resumen.sesiones}</p>
                 </Tarjeta>
                 <Tarjeta>
-                  <p className="text-[18px] text-stone-500">Alertas pendientes</p>
+                  <p className="text-[18px] text-stone-600">Alertas pendientes</p>
                   <p className="text-[40px] font-bold">{carga.datos.resumen.alertasPendientes}</p>
                 </Tarjeta>
               </div>
@@ -90,7 +90,7 @@ export default function PaginaAdmin() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-[24px] font-bold">{carga.datos.persona.nombre}</h2>
-                    <p className="text-[17px] text-stone-500">
+                    <p className="text-[17px] text-stone-600">
                       Consentimiento{' '}
                       {carga.datos.resumen.consentimientoActivo ? 'activo' : 'revocado o ausente'}
                     </p>
@@ -126,12 +126,12 @@ export default function PaginaAdmin() {
                 <Tarjeta>
                   <h2 className="text-[22px] font-bold">Últimos turnos</h2>
                   {carga.datos.turnos.length === 0 ? (
-                    <p className="mt-2 text-[17px] text-stone-500">Todavía no hay turnos.</p>
+                    <p className="mt-2 text-[17px] text-stone-600">Todavía no hay turnos.</p>
                   ) : (
                     <ul className="mt-2 space-y-2">
                       {carga.datos.turnos.map((turno) => (
                         <li key={turno.id} className="rounded-xl bg-stone-50 p-3">
-                          <p className="text-[16px] font-semibold text-stone-500">
+                          <p className="text-[16px] font-semibold text-stone-600">
                             {turno.rol === 'usuaria' ? 'Ella' : 'Entrevistadora'}
                           </p>
                           <p className="text-[17px]">
@@ -146,7 +146,7 @@ export default function PaginaAdmin() {
                 <Tarjeta>
                   <h2 className="text-[22px] font-bold">Alertas de bienestar</h2>
                   {carga.datos.alertas.length === 0 ? (
-                    <p className="mt-2 text-[17px] text-stone-500">No hay alertas pendientes.</p>
+                    <p className="mt-2 text-[17px] text-stone-600">No hay alertas pendientes.</p>
                   ) : (
                     <ul className="mt-2 space-y-2">
                       {carga.datos.alertas.map((alerta) => (

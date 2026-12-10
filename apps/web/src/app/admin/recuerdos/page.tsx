@@ -353,7 +353,7 @@ export default function PaginaRecuerdos() {
                 />
               )}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[17px] text-stone-500">
+                <p className="text-[17px] text-stone-600">
                   {items.length} recuerdos cargados{tieneMas ? ' · hay más' : ''}
                 </p>
                 {tieneMas ? (

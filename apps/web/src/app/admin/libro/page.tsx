@@ -110,7 +110,7 @@ export default function PaginaLibro() {
                     <h2 className="text-[24px] font-bold">
                       {carga.datos.libro?.titulo ?? 'Aún no hay libro'}
                     </h2>
-                    <p className="text-[17px] text-stone-500">
+                    <p className="text-[17px] text-stone-600">
                       {carga.datos.libro
                         ? `Versión ${carga.datos.libro.version} · estado ${carga.datos.libro.estado}`
                         : 'Genera el libro a partir de los recuerdos validados.'}
@@ -131,7 +131,7 @@ export default function PaginaLibro() {
                   <Tarjeta>
                     <h2 className="text-[22px] font-bold">Capítulos</h2>
                     {carga.datos.capitulos.length === 0 ? (
-                      <p className="mt-2 text-[17px] text-stone-500">
+                      <p className="mt-2 text-[17px] text-stone-600">
                         No hay capítulos todavía. Añade y valida recuerdos.
                       </p>
                     ) : (
@@ -149,7 +149,7 @@ export default function PaginaLibro() {
                                   ))}
                                 </div>
                               ) : (
-                                <p className="mt-2 text-[16px] text-stone-500">
+                                <p className="mt-2 text-[16px] text-stone-600">
                                   Este capítulo aún no tiene texto narrado: se exportará con los
                                   recuerdos tal como los contó la persona.
                                 </p>

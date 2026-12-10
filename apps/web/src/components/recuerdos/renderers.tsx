@@ -75,7 +75,7 @@ export function RecuerdoGenerico({
           }
           return (
             <div key={clave} className="rounded-xl bg-stone-50 p-3">
-              <dt className="text-[15px] font-semibold uppercase tracking-wide text-stone-500">
+              <dt className="text-[15px] font-semibold uppercase tracking-wide text-stone-600">
                 {definicion['x-label'] ?? clave}
               </dt>
               <dd className="mt-1 whitespace-pre-wrap text-[18px]">
@@ -108,7 +108,7 @@ export function RecetaRecuerdo({ recuerdo, esquema }: RendererProps) {
       />
       {Array.isArray(ingredientes) && ingredientes.length > 0 ? (
         <div>
-          <h4 className="text-[16px] font-semibold uppercase tracking-wide text-stone-500">
+          <h4 className="text-[16px] font-semibold uppercase tracking-wide text-stone-600">
             {esquema.properties.ingredientes?.['x-label'] ?? 'Ingredientes'}
           </h4>
           <ul className="mt-2 list-disc space-y-1 pl-6 text-[18px]">
@@ -120,7 +120,7 @@ export function RecetaRecuerdo({ recuerdo, esquema }: RendererProps) {
       ) : null}
       {Array.isArray(pasos) && pasos.length > 0 ? (
         <div>
-          <h4 className="text-[16px] font-semibold uppercase tracking-wide text-stone-500">
+          <h4 className="text-[16px] font-semibold uppercase tracking-wide text-stone-600">
             {esquema.properties.pasos?.['x-label'] ?? 'Pasos'}
           </h4>
           <ol className="mt-2 list-decimal space-y-1 pl-6 text-[18px]">
@@ -163,7 +163,7 @@ export function RecuerdoRenderer({
                 ? 'Excluido'
                 : 'Borrador'}
         </Etiqueta>
-        <span className="text-[15px] text-stone-500">{formatearFecha(recuerdo.createdAt)}</span>
+        <span className="text-[15px] text-stone-600">{formatearFecha(recuerdo.createdAt)}</span>
       </div>
       <h3 className="text-[24px] font-bold leading-tight">{recuerdo.titulo}</h3>
       <div className="mt-3">

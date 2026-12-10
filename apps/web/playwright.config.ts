@@ -10,14 +10,14 @@ import { join } from 'node:path'
  */
 function configDePrueba(): string {
   const dir = mkdtempSync(join(tmpdir(), 'mv-e2e-config-'))
-  cpSync('../../config', dir, { recursive: true })
+  // __dirname funciona porque Playwright carga la config como CommonJS.
+  cpSync(join(__dirname, '../../config'), dir, { recursive: true })
   const limites = join(dir, 'limits.yaml')
   writeFileSync(
     limites,
-    readFileSync(limites, 'utf8').replace(
-      'rateLimitLoginPerMin: 5',
-      'rateLimitLoginPerMin: 200'
-    )
+    readFileSync(limites, 'utf8')
+      .replace('rateLimitLoginPerMin: 5', 'rateLimitLoginPerMin: 200')
+      .replace('rateLimitGeneralPerMin: 120', 'rateLimitGeneralPerMin: 5000')
   )
   return dir
 }
@@ -51,6 +51,9 @@ export default defineConfig({
   timeout: 45000,
   expect: { timeout: 10000 },
   retries: 0,
+  // Un solo proceso de API detrás: más de dos workers lo satura y vuelve
+  // las pruebas intermitentes.
+  workers: 2,
   reporter: [['list']],
   use: {
     baseURL: 'http://localhost:3000',
