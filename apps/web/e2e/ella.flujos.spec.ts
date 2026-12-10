@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { seleccionarPersonaDeDemostracion } from './helpers'
+import { seleccionarPersonaDeDemostracion, tokenAdminApi } from './helpers'
 
 const TOKEN = 'demo-dispositivo-madre-2026'
 
@@ -8,6 +8,8 @@ test('flujo por defecto: la madre conversa en su propio móvil', async ({ page }
   await page.goto(`/ella?t=${TOKEN}`)
   const pregunta = page.getByRole('heading', { level: 1 })
   await expect(pregunta).toBeVisible({ timeout: 20000 })
+  // El enlace se canjea por una cookie y desaparece de la barra de direcciones.
+  expect(new URL(page.url()).searchParams.get('t')).toBeNull()
   const textoPregunta = await pregunta.innerText()
   expect(textoPregunta.length).toBeGreaterThan(10)
 
@@ -46,10 +48,9 @@ test('modo acompañado: la madre conversa y el familiar ve el turno en el panel'
   await paginaAdmin.getByLabel('Contraseña').fill('familiar-demo-2026')
   await paginaAdmin.getByRole('button', { name: 'Entrar' }).click()
   await expect(paginaAdmin.getByText('Accesos rápidos')).toBeVisible()
-  const tokenAdmin = await paginaAdmin.evaluate(() =>
-    window.localStorage.getItem('mv_admin_token')
-  )
-  if (!tokenAdmin) throw new Error('El login del panel no dejó token.')
+  // El login de la interfaz deja la cookie; para los ayudantes de API se pide
+  // un token (los clientes de API siguen usando Bearer).
+  const tokenAdmin = await tokenAdminApi(paginaAdmin)
   // Otras pruebas crean personas; se fija la sembrada para no depender del orden.
   await seleccionarPersonaDeDemostracion(paginaAdmin, tokenAdmin)
   await paginaAdmin.goto('/admin/recuerdos')

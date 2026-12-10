@@ -4,19 +4,27 @@ export const ADMIN_EMAIL = 'familia@memoriaviva.local'
 export const ADMIN_PASSWORD = 'familiar-demo-2026'
 
 export async function loginAdmin(page: Page): Promise<string> {
+  const token = await tokenAdminApi(page)
+  // El login deja la sesión en una cookie HttpOnly del contexto del navegador
+  // (`page.request` comparte el tarro de cookies): no se guarda nada en
+  // localStorage.
+  await page.goto('/admin')
+  await expect(page.getByText('Accesos rápidos')).toBeVisible({ timeout: 30000 })
+  return token
+}
+
+/**
+ * Token para los helpers que llaman a la API con `Authorization: Bearer`.
+ * El navegador de la familia no lo usa: su sesión va en la cookie.
+ */
+export async function tokenAdminApi(page: Page): Promise<string> {
   const respuesta = await page.request.post('/api/v1/auth/login', {
     data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD }
   })
   if (respuesta.status() !== 200) {
     throw new Error(`Login falló: ${respuesta.status()} ${await respuesta.text()}`)
   }
-  const { token } = (await respuesta.json()) as { token: string }
-  await page.addInitScript((valor) => {
-    window.localStorage.setItem('mv_admin_token', valor)
-  }, token)
-  await page.goto('/admin')
-  await expect(page.getByText('Accesos rápidos')).toBeVisible({ timeout: 30000 })
-  return token
+  return ((await respuesta.json()) as { token: string }).token
 }
 
 /** Crea una persona por API para no tocar la persona sembrada de las demás pruebas. */

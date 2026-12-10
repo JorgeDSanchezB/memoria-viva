@@ -11,8 +11,8 @@ la familia antes de darle acceso a nada. Cada control indica cómo se comprueba.
 | Transcripciones y recuerdos | Su historia de vida, con nombres y lugares reales | PostgreSQL (JSONB) o repositorio en memoria |
 | Fotos de familia | Imágenes de personas identificables | Disco local o S3 (`/data/fotos`) |
 | Texto que se envía a la IA | Sale del recinto: es el único dato que viaja | HTTPS al proveedor elegido (ADR 008) |
-| Token del panel (JWT) | Abre todo lo anterior | `localStorage` del navegador de la familia |
-| Enlace de dispositivo (`?t=`) | Abre la conversación de una persona concreta | URL del móvil de esa persona |
+| Token del panel (JWT) | Abre todo lo anterior | Cookie `HttpOnly` del navegador de la familia |
+| Enlace de dispositivo (`?t=`) | Abre la conversación de una persona concreta | URL del móvil de esa persona, cambiada por una cookie `HttpOnly` al abrirla |
 
 ## Quién puede atacar
 
@@ -45,9 +45,16 @@ Busca lo de siempre: entrar sin credenciales, sacar datos, tumbar el servicio.
 - CSP con nonce por petición en las páginas: `script-src 'self' 'nonce-…'`, sin
   `unsafe-inline`. La API responde con `default-src 'none'`. *(pruebas:
   `seguridad.spec.ts` y `blindaje.test.ts`)*
+- La sesión viaja en una cookie `HttpOnly` + `SameSite=Strict`: el JavaScript de
+  la página no puede leer el token y otro sitio no la recibe. Las peticiones que
+  cambian estado y llegan con cookie pero sin `Origin` se rechazan. *(pruebas:
+  `sesion-cookie.test.ts` y `seguridad.spec.ts`)*
 - HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `X-Frame-Options: DENY` y `Permissions-Policy` (micrófono solo en `/ella`).
   *(pruebas: `seguridad.spec.ts`, «el micrófono solo se permite donde se graba»)*
+- El enlace del móvil se canjea al abrirlo por la cookie del dispositivo y el
+  `?t=` desaparece de la barra de direcciones; las fotos ya no lo llevan en la
+  URL. *(prueba: `sesion-cookie.test.ts` y `e2e/ella.flujos.spec.ts`)*
 - Los enlaces de dispositivo caducan (`seguridad.enlaceDispositivoDias`, 365 por
   defecto) y la fecha se muestra en Ajustes. Copiar la URL del móvil ya no abre
   la conversación para siempre. *(pruebas: `dispositivo-caducidad.test.ts`)*
@@ -125,17 +132,20 @@ en voz alta, dejar la sesión abierta en un móvil compartido).
 - El audio se purga automáticamente a los 365 días
   (`retencion.audioDias`) y la transcripción se conserva: menos voz cruda
   guardada sin permiso explícito.
-- El token del panel caduca (`JWT_TTL_HOURS`, 12 por defecto) y se puede cambiar
-  la contraseña desde el panel.
+- El token del panel vive en una cookie `HttpOnly` y caduca por inactividad:
+  cada uso reemite la cookie con la ventana completa (`JWT_TTL_HOURS`, 12 horas
+  por defecto). Cerrar sesión la borra y la contraseña se cambia desde el panel.
+  *(pruebas: `sesion-cookie.test.ts`)*
 - El enlace del móvil caduca solo y se revoca desde Ajustes; el panel muestra la
   fecha de caducidad de cada enlace.
 - `docs/privacidad.md` deja por escrito qué se guarda y qué se envía.
 
 **Lo que queda abierto**
 
-- El JWT vive en `localStorage` (ver ADR 015). En un móvil compartido, quien
-  abra el navegador entra al panel. Cerrar sesión lo borra, pero nadie lo hace.
-- No hay caducidad por inactividad en el panel ni segundo factor.
+- La sesión sigue abierta en un móvil compartido: quien abra el navegador
+  después entra al panel hasta que caduque por inactividad o alguien cierre
+  sesión. Es el precio de no pedir la contraseña cada vez.
+- No hay segundo factor.
 - No hay forma de dar acceso de solo lectura a un familiar que solo quiere mirar
   el libro.
 
@@ -147,12 +157,15 @@ en voz alta, dejar la sesión abierta en un móvil compartido).
    abierto, así que otro sitio no puede leer las respuestas con un navegador.
 3. La CSP se apoya en un nonce por petición y, para lograrlo, las páginas se
    renderizan por petición en vez de prerrenderizarse (ADR 014).
+4. La sesión va en una cookie `HttpOnly` con `SameSite=Strict`; el navegador de
+   la familia no guarda ningún token, y el enlace del móvil se canjea una sola
+   vez (ADR 017).
 
 ## Cómo se comprueba
 
 ```bash
-npm test                    # 88 pruebas, incluidas las de blindaje y auditoría
-npm run test:e2e            # 22 ejecuciones, incluidas CSP, ajustes y service worker
+npm test                    # 93 pruebas, incluidas las de blindaje, auditoría y sesión
+npm run test:e2e            # 23 ejecuciones, incluidas CSP, cookie de sesión y service worker
 npm run config:validate     # límites y cabeceras válidos
 ```
 
@@ -165,5 +178,5 @@ el proveedor de IA de pago. Ver `docs/informe-arbitro.md` y el traspaso de
 
 Este documento hay que revisarlo cuando cambie cualquiera de estos puntos: cómo
 se autentica la familia, dónde se guarda el audio, qué se envía a la IA, o si el
-servicio deja de ser un único proceso. Última revisión: 2026-12-10 (auditoría,
-caducidad de enlaces y contadores compartidos).
+servicio deja de ser un único proceso. Última revisión: 2026-12-10 (sesión en
+cookie `HttpOnly`, auditoría, caducidad de enlaces y contadores compartidos).

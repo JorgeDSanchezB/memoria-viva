@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import type { Contenedor } from '../../container.js'
-import { ErrorAutenticacion, ErrorNoEncontrado, ErrorValidacion } from '../../domain/errors.js'
+import { ErrorNoEncontrado, ErrorValidacion } from '../../domain/errors.js'
 import { exigirAdmin } from '../plugins/auth.js'
+import { identidadDeLaPeticion } from '../plugins/identidad.js'
 import { mimeDeRef } from '../../adapters/fotos/local.js'
 
 export async function rutasFotos(app: FastifyInstance, c: Contenedor): Promise<void> {
@@ -50,30 +51,15 @@ export async function rutasFotos(app: FastifyInstance, c: Contenedor): Promise<v
     }
   )
 
-  // Lectura autorizada. El token puede ir en la cabecera o en `?t=`, porque
-  // una etiqueta <img> no puede enviar cabeceras propias.
+  // Lectura autorizada. Una etiqueta <img> no puede enviar cabeceras propias,
+  // así que la sesión llega en cookie; la cabecera se sigue aceptando.
   app.get('/api/v1/fotos/:personaId/:archivo', async (request, reply) => {
     const { personaId, archivo } = request.params as {
       personaId: string
       archivo: string
     }
-    const consulta = request.query as { t?: string }
-    const cabecera = request.headers.authorization
-    const token = cabecera?.startsWith('Bearer ')
-      ? cabecera.slice('Bearer '.length).trim()
-      : consulta.t
-    if (!token) throw new ErrorAutenticacion()
-
-    let esAdmin = false
-    let personaDelToken: string | null = null
-    try {
-      await c.auth.verificarJwt(token)
-      esAdmin = true
-    } catch {
-      const dispositivo = await c.auth.autenticarDispositivo(token)
-      personaDelToken = dispositivo.personaId
-    }
-    if (!esAdmin && personaDelToken !== personaId) {
+    const identidad = await identidadDeLaPeticion(c, request)
+    if (!identidad.esAdmin && identidad.personaId !== personaId) {
       // Mismo error que si no existiera: no se confirma qué fotos hay.
       throw new ErrorNoEncontrado('La foto no existe.')
     }

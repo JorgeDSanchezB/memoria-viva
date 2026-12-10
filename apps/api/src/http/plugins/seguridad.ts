@@ -2,10 +2,18 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import helmet from '@fastify/helmet'
 import type { Limites } from '../../config/limits.js'
 import { ErrorAutorizacion, ErrorDominio } from '../../domain/errors.js'
+import { leerCookie } from './cookies.js'
 
 /** Métodos que pueden cambiar estado: solo en ellos se mira el origen. */
 const METODOS_QUE_MUTAN = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const METODOS_CON_CUERPO = new Set(['POST', 'PUT', 'PATCH'])
+
+/**
+ * Rutas que abren sesión: no autentican con la cookie que puedan traer, así que
+ * no se les exige origen. La cookie no viaja entre sitios (`SameSite=Strict`),
+ * y ninguna de las dos puede leer datos de la cuenta.
+ */
+const RUTAS_SIN_CSRF = new Set(['/api/v1/auth/login', '/api/v1/auth/registro'])
 
 /**
  * Cabeceras de seguridad, tope temprano de tamaño y comprobación de origen de
@@ -156,9 +164,29 @@ export function origenPermitido(
 
 function comprobarOrigen(request: FastifyRequest, limites: Limites): void {
   const origen = origenDeLaPeticion(request)
-  if (!origen) return
+  if (!origen) {
+    // Con sesión en cookie, el navegador siempre declara el origen en las
+    // peticiones que cambian estado. Si falta, no vino de nuestra página.
+    if (peticionConSesionPorCookie(request, limites)) {
+      throw new ErrorAutorizacion(
+        'Una petición con sesión por cookie debe declarar su origen.'
+      )
+    }
+    return
+  }
   const permitidos = limites.seguridad.origenesPermitidos
   if (!origenPermitido(origen, anfitrionesDe(request), permitidos)) {
     throw new ErrorAutorizacion('El origen de la petición no es de confianza.')
   }
+}
+
+/**
+ * ¿Se autentica con cookie de sesión? Un cliente que manda `Authorization` no
+ * sufre CSRF: otro sitio no puede añadir cabeceras propias a la petición.
+ */
+function peticionConSesionPorCookie(request: FastifyRequest, limites: Limites): boolean {
+  if (request.headers.authorization) return false
+  if (RUTAS_SIN_CSRF.has(request.url.split('?')[0])) return false
+  const { cookie, cookieDispositivo } = limites.seguridad.sesion
+  return leerCookie(request, cookie) !== null || leerCookie(request, cookieDispositivo) !== null
 }

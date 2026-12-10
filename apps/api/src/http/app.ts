@@ -4,6 +4,7 @@ import rateLimit from '@fastify/rate-limit'
 import multipart from '@fastify/multipart'
 import { ZodError } from 'zod'
 import type { Contenedor } from '../container.js'
+import { cookieSegura } from '../config/env.js'
 import { ErrorDominio } from '../domain/errors.js'
 import { registrarAuth } from './plugins/auth.js'
 import { registrarSeguridad } from './plugins/seguridad.js'
@@ -45,7 +46,15 @@ export async function construirApp(contenedor: Contenedor): Promise<FastifyInsta
     throwFileSizeLimit: true
   })
 
-  registrarAuth(app, contenedor.auth)
+  registrarAuth(app, contenedor.auth, {
+    cookieSesion: contenedor.config.limites.seguridad.sesion.cookie,
+    cookieDispositivo: contenedor.config.limites.seguridad.sesion.cookieDispositivo,
+    secure: cookieSegura(contenedor.env),
+    sameSite: contenedor.config.limites.seguridad.sesion.sameSite,
+    maxAgeSesionSegundos: contenedor.env.JWT_TTL_HOURS * 3600,
+    // La cookie se reemite al usarla: la sesión caduca por inactividad.
+    renovarSesion: true
+  })
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {

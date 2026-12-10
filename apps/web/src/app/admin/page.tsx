@@ -1,10 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
 import type { AlertaBienestarDTO, PersonaDTO, SesionDTO, TurnoDTO } from '@memoria-viva/shared'
-import { api, tokenAdmin } from '../../lib/api'
+import { api } from '../../lib/api'
 import { useCarga } from '../../lib/useCarga'
 import { elegirPersona } from '../../lib/persona'
 import { NavAdmin } from '../../components/organisms/NavAdmin'
@@ -19,12 +17,7 @@ interface Resumen {
 }
 
 export default function PaginaAdmin() {
-  const router = useRouter()
-  const token = tokenAdmin()
-  useEffect(() => {
-    if (!token) router.replace('/admin/login')
-  }, [token, router])
-
+  // Sin sesión, la primera llamada devuelve 401 y `api` redirige al acceso.
   const carga = useCarga(async () => {
     const personas = await api<{ items: PersonaDTO[] }>('/api/v1/admin/personas?limit=10')
     if (personas.items.length === 0) {

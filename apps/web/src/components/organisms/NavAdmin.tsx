@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { borrarTokenAdmin } from '../../lib/api'
+import { api } from '../../lib/api'
 import { SelectorPersona } from './SelectorPersona'
 
 const enlaces = [
@@ -36,8 +36,10 @@ export function NavAdmin() {
             type="button"
             className="min-h-[48px] rounded-xl px-3 text-[17px] font-semibold text-error hover:bg-red-50"
             onClick={() => {
-              borrarTokenAdmin()
-              router.push('/admin/login')
+              // El servidor borra la cookie: no queda sesión en el navegador.
+              void api('/api/v1/auth/logout', { metodo: 'POST' })
+                .catch(() => undefined)
+                .finally(() => router.push('/admin/login'))
             }}
           >
             Salir

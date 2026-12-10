@@ -85,11 +85,15 @@ describe('fotos de los recuerdos', () => {
       expect(lectura.headers['content-type']).toContain('image/png')
       expect(Buffer.compare(lectura.rawPayload, PNG)).toBe(0)
 
-      const porConsulta = await app.inject({
+      // En el navegador una <img> no puede mandar cabeceras: la sesión va en la
+      // cookie HttpOnly y el servidor la acepta igual que el Bearer.
+      const porCookie = await app.inject({
         method: 'GET',
-        url: `${foto.url}?t=${token}`
+        url: foto.url,
+        headers: { cookie: `${contenedor.config.limites.seguridad.sesion.cookie}=${token}` }
       })
-      expect(porConsulta.statusCode).toBe(200)
+      expect(porCookie.statusCode).toBe(200)
+      expect(Buffer.compare(porCookie.rawPayload, PNG)).toBe(0)
 
       const sinToken = await app.inject({ method: 'GET', url: foto.url })
       expect(sinToken.statusCode).toBe(401)

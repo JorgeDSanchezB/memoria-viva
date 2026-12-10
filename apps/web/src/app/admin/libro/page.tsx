@@ -1,9 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import type { CapituloDTO, LibroDTO, PersonaDTO } from '@memoria-viva/shared'
-import { api, ApiError, descargarConToken, tokenAdmin } from '../../../lib/api'
+import { api, ApiError, descargar } from '../../../lib/api'
 import { useCarga } from '../../../lib/useCarga'
 import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
@@ -16,12 +15,6 @@ interface RespuestaLibro {
 }
 
 export default function PaginaLibro() {
-  const router = useRouter()
-  const token = tokenAdmin()
-  useEffect(() => {
-    if (!token) router.replace('/admin/login')
-  }, [token, router])
-
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [generando, setGenerando] = useState(false)
 
@@ -73,11 +66,10 @@ export default function PaginaLibro() {
   }
 
   const exportar = async (formato: 'html' | 'pdf'): Promise<void> => {
-    if (!carga.datos || !token) return
+    if (!carga.datos) return
     try {
-      const resultado = await descargarConToken(
-        `/api/v1/admin/personas/${carga.datos.personaId}/libro/exportacion?formato=${formato}`,
-        token
+      const resultado = await descargar(
+        `/api/v1/admin/personas/${carga.datos.personaId}/libro/exportacion?formato=${formato}`
       )
       const url = URL.createObjectURL(resultado.blob)
       const enlace = document.createElement('a')

@@ -97,6 +97,15 @@ seguridad:
   # deja de abrir la conversación aunque nadie lo haya revocado. 0 = no caduca.
   enlaceDispositivoDias: 365
 
+  # Cookies de sesión. El token del panel y el del móvil viajan en cookies
+  # HttpOnly: el JavaScript de la página no puede leerlas. `strict` impide que
+  # otro sitio las reciba, y por eso el CSRF se cierra con esto más la
+  # comprobación de origen. Solo se cambian los nombres, no los atributos.
+  sesion:
+    cookie: mv_sesion
+    cookieDispositivo: mv_dispositivo
+    sameSite: strict
+
   cabeceras:
     hstsMaxAgeSegundos: 15552000
     referrerPolicy: no-referrer

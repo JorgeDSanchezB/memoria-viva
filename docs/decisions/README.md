@@ -18,5 +18,6 @@ Cada ADR sigue la estructura: problema, decisión, coste, alternativa descartada
 | [012](012-paginacion-cursor.md) | Paginación por cursor y virtualización |
 | [013](013-pruebas-sin-docker.md) | Pruebas de integración sin Docker en este entorno |
 | [014](014-blindaje-antiabuso.md) | Blindaje anti-abuso: CSP con nonce, límites por ruta y bloqueo de login |
-| [015](015-jwt-en-localstorage.md) | El JWT del panel sigue en `localStorage`, con CSP y sin puntos de inyección |
+| [015](015-jwt-en-localstorage.md) | El JWT del panel sigue en `localStorage`, con CSP y sin puntos de inyección (sustituida por el 017) |
 | [016](016-auditoria-caducidad-contadores.md) | Auditoría del panel, caducidad de enlaces y contadores compartidos |
+| [017](017-sesion-en-cookie-httponly.md) | La sesión del panel vive en una cookie `HttpOnly`, con canje del enlace y CSRF por origen |

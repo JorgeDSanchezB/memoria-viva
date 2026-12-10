@@ -173,11 +173,18 @@ completo está en `docs/amenazas.md`.
   reciben `403`. Si la web y la API viven en hosts distintos detrás de un proxy
   que no conserve el anfitrión, añade el dominio público a
   `seguridad.origenesPermitidos`.
+- La sesión del panel y la del móvil viajan en cookies `HttpOnly` +
+  `SameSite=Strict`: el navegador no guarda ningún token y otro sitio no recibe
+  la cookie. Una petición que cambia estado con cookie y sin `Origin` se rechaza
+  con `403`. La sesión caduca por inactividad (`JWT_TTL_HOURS`, 12 horas) porque
+  se reemite en cada uso. `COOKIE_SECURE=false` solo para desarrollo por HTTP:
+  en producción el `Secure` va activo (ADR 017).
 - Las páginas se renderizan por petición para que cada script lleve el nonce de
   la CSP. Es intencionado y está explicado en el ADR 014.
 - Los enlaces de dispositivo (`/ella?t=…`) caducan a los
   `seguridad.enlaceDispositivoDias` días (365 por defecto; `0` los deja sin
-  caducidad). La fecha se ve en Ajustes.
+  caducidad) y se canjean al abrirlos por la cookie del móvil, que sale de la
+  barra de direcciones. La fecha se ve en Ajustes.
 - Ajustes muestra el **registro de actividad**: quién exportó, borró o cambió
   qué y cuándo. Se guarda también cuando se borra la persona.
 - Con una sola instancia de API los contadores de límites y bloqueo viven en
@@ -190,7 +197,13 @@ completo está en `docs/amenazas.md`.
 - **No funciona el micrófono**: usa **Escribir**. El reconocimiento de voz depende del navegador (Chrome/Edge/Safari modernos).
 - **El turno queda en «Para revisar»**: la IA no respondió o devolvió contenido inválido. La respuesta de la usuaria está guardada; pulsa **Validar** tras revisar o reintenta la conversación.
 - **429 Too Many Requests**: se ha superado un límite de `config/limits.yaml`, o la cuenta o la IP están bloqueadas por fallos de inicio de sesión seguidos. La respuesta trae `Retry-After` en segundos.
-- **403 al guardar desde el panel**: el origen de la petición no es de confianza. Añade el dominio a `seguridad.origenesPermitidos` en `config/limits.yaml`.
+- **403 al guardar desde el panel**: el origen de la petición no es de confianza.
+  Comprueba que entras por el dominio correcto; si la web y la API están en hosts
+  distintos, añade el dominio a `seguridad.origenesPermitidos` en
+  `config/limits.yaml`.
+- **El panel te devuelve al acceso**: la sesión caducó por inactividad
+  (`JWT_TTL_HOURS`) o la cookie no se está guardando. Si sirves por HTTP en
+  local, pon `COOKIE_SECURE=false`.
 - **Modo demo**: es el comportamiento esperado sin credenciales. El aviso «Modo demo» siempre está visible.
 
 ## Estructura

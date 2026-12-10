@@ -1,11 +1,20 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { z } from 'zod'
 import type { Contenedor } from '../../container.js'
 import type { EntradaTurno } from '../../services/sesiones.js'
 import { paginacionQuerySchema, turnoEntradaSchema } from '../schemas/index.js'
 import { exigirDispositivo } from '../plugins/auth.js'
+import {
+  borrarCookie,
+  opcionesCookieDispositivo,
+  ponerCookie
+} from '../plugins/cookies.js'
 import { resolverPaginacion, respuestaPagina } from '../util.js'
 import { sesionDTO, turnoDTO } from '../serializers.js'
 import { ErrorValidacion } from '../../domain/errors.js'
+
+/** El enlace que llega en `?t=` se cambia una sola vez por una cookie. */
+const enlaceSchema = z.object({ token: z.string().min(16).max(512) })
 
 /**
  * Lee un turno enviado como multipart/form-data.
@@ -42,6 +51,51 @@ async function leerTurnoMultipart(
 }
 
 export async function rutasElla(app: FastifyInstance, c: Contenedor): Promise<void> {
+  /**
+   * Canjea el enlace del móvil (`/ella?t=…`) por una cookie HttpOnly. Así el
+   * token deja de estar en la barra de direcciones, en el historial y en
+   * cualquier copia de la URL: la página lo borra en cuanto llega.
+   */
+  app.post(
+    '/api/v1/ella/enlace',
+    {
+      config: {
+        rateLimit: {
+          max: c.config.limites.seguridad.rateLimitLoginPerMin,
+          timeWindow: '1 minute'
+        }
+      }
+    },
+    async (request, reply) => {
+      const datos = enlaceSchema.parse(request.body)
+      const dispositivo = await c.auth.autenticarDispositivo(datos.token)
+      ponerCookie(
+        reply,
+        c.config.limites.seguridad.sesion.cookieDispositivo,
+        datos.token,
+        opcionesCookieDispositivo(c, dispositivo.expiresAt)
+      )
+      return {
+        persona: {
+          id: dispositivo.persona.id,
+          nombre: dispositivo.persona.nombre
+        },
+        expiresAt: dispositivo.expiresAt?.toISOString() ?? null
+      }
+    }
+  )
+
+  /** Desvincula este navegador. El enlace sigue valiendo para otros. */
+  app.delete('/api/v1/ella/enlace', async (_request, reply) => {
+    const sesion = c.config.limites.seguridad.sesion
+    borrarCookie(
+      reply,
+      sesion.cookieDispositivo,
+      opcionesCookieDispositivo(c, null)
+    )
+    return { desvinculado: true }
+  })
+
   app.get('/api/v1/ella/config', async (request) => {
     const dispositivo = exigirDispositivo(request)
     return {

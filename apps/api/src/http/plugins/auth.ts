@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { ServicioAuth, SesionAdmin, SesionDispositivo } from '../../services/auth.js'
 import { ErrorAutenticacion } from '../../domain/errors.js'
+import { leerCookie, ponerCookie } from './cookies.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -9,27 +10,72 @@ declare module 'fastify' {
   }
 }
 
-function bearer(request: FastifyRequest): string {
-  const cabecera = request.headers.authorization
-  if (!cabecera?.startsWith('Bearer ')) {
-    throw new ErrorAutenticacion('Falta la cabecera de autorización.')
-  }
-  return cabecera.slice('Bearer '.length).trim()
+/**
+ * Cómo viaja la sesión. El panel y el móvil usan cookies `HttpOnly`; la
+ * cabecera `Authorization: Bearer` sigue aceptándose para clientes de API y
+ * pruebas, nunca para el navegador de la familia.
+ */
+export interface OpcionesSesion {
+  cookieSesion: string
+  cookieDispositivo: string
+  secure: boolean
+  sameSite: 'strict' | 'lax'
+  maxAgeSesionSegundos: number
+  /**
+   * Reemite la cookie del panel en cada petición autenticada: así la sesión
+   * caduca por inactividad y no por la hora a la que se entró.
+   */
+  renovarSesion: boolean
 }
 
-export function registrarAuth(app: FastifyInstance, auth: ServicioAuth): void {
+/** Rutas que se autentican solas (o que crean la sesión). */
+const RUTAS_PUBLICAS = new Set([
+  '/api/v1/auth/login',
+  '/api/v1/auth/registro',
+  '/api/v1/auth/logout',
+  '/api/v1/ella/enlace'
+])
+
+function rutaDe(url: string): string {
+  return url.split('?')[0]
+}
+
+/**
+ * Token de la petición: primero la cabecera, después la cookie. Devuelve si
+ * vino por cookie porque eso decide si hay que renovarla y si el CSRF exige
+ * un origen declarado.
+ */
+export function tokenDeLaPeticion(
+  request: FastifyRequest,
+  nombreCookie: string
+): { valor: string; viaCookie: boolean } {
+  const cabecera = request.headers.authorization
+  if (cabecera?.startsWith('Bearer ')) {
+    const valor = cabecera.slice('Bearer '.length).trim()
+    if (valor) return { valor, viaCookie: false }
+  }
+  const deCookie = leerCookie(request, nombreCookie)
+  if (deCookie) return { valor: deCookie, viaCookie: true }
+  throw new ErrorAutenticacion('Falta la sesión.')
+}
+
+export function registrarAuth(
+  app: FastifyInstance,
+  auth: ServicioAuth,
+  opciones: OpcionesSesion
+): void {
   app.decorateRequest('admin', undefined)
   app.decorateRequest('dispositivo', undefined)
 
   app.addHook('onRequest', async (request, reply) => {
-    if (!request.url.startsWith('/api/v1/')) return
-    if (request.url.startsWith('/api/v1/auth/login')) return
-    if (request.url.startsWith('/api/v1/auth/registro')) return
-    if (request.url.startsWith('/api/v1/salud')) return
-    if (request.url.startsWith('/api/v1/ella/')) {
+    const ruta = rutaDe(request.url)
+    if (!ruta.startsWith('/api/v1/')) return
+    if (RUTAS_PUBLICAS.has(ruta)) return
+    if (ruta.startsWith('/api/v1/salud')) return
+    if (ruta.startsWith('/api/v1/ella/')) {
+      const { valor } = tokenDeLaPeticion(request, opciones.cookieDispositivo)
       try {
-        const token = bearer(request)
-        request.dispositivo = await auth.autenticarDispositivo(token)
+        request.dispositivo = await auth.autenticarDispositivo(valor)
       } catch (error) {
         if (error instanceof ErrorAutenticacion) {
           return reply.code(error.status).send(problema(error, request))
@@ -38,16 +84,32 @@ export function registrarAuth(app: FastifyInstance, auth: ServicioAuth): void {
       }
       return
     }
-    if (request.url.startsWith('/api/v1/admin/') || request.url.startsWith('/api/v1/auth/')) {
+    if (ruta.startsWith('/api/v1/admin/') || ruta.startsWith('/api/v1/auth/')) {
+      const { valor, viaCookie } = tokenDeLaPeticion(request, opciones.cookieSesion)
       try {
-        request.admin = await auth.verificarJwt(bearer(request))
+        request.admin = await auth.verificarJwt(valor)
       } catch (error) {
         if (error instanceof ErrorAutenticacion) {
           return reply.code(error.status).send(problema(error, request))
         }
         throw error
       }
+      if (viaCookie && opciones.renovarSesion) renovarCookieSesion(reply, auth, request.admin, opciones)
     }
+  })
+}
+
+/** Reemite la cookie del panel con un token nuevo y su ventana completa. */
+export function renovarCookieSesion(
+  reply: FastifyReply,
+  auth: ServicioAuth,
+  admin: SesionAdmin,
+  opciones: OpcionesSesion
+): void {
+  ponerCookie(reply, opciones.cookieSesion, auth.renovarToken(admin.familiarId, admin.rol), {
+    maxAgeSegundos: opciones.maxAgeSesionSegundos,
+    secure: opciones.secure,
+    sameSite: opciones.sameSite
   })
 }
 

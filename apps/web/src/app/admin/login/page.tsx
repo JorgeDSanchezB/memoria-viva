@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { api, ApiError, guardarTokenAdmin } from '../../../lib/api'
+import { api, ApiError } from '../../../lib/api'
 import { Boton } from '../../../components/atoms/Boton'
 
 export default function PaginaLogin() {
@@ -18,11 +18,12 @@ export default function PaginaLogin() {
     setCargando(true)
     setError(null)
     try {
-      const respuesta = await api<{ token: string }>('/api/v1/auth/login', {
+      // La respuesta deja la sesión en una cookie HttpOnly: aquí no se guarda
+      // ningún token.
+      await api('/api/v1/auth/login', {
         metodo: 'POST',
         cuerpo: { email, password }
       })
-      guardarTokenAdmin(respuesta.token)
       router.push('/admin')
     } catch (motivo) {
       setError(

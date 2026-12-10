@@ -6,11 +6,10 @@ import type {
   SesionDTO,
   TurnoDTO
 } from '@memoria-viva/shared'
-import { api, ApiError, guardarTokenDispositivo, tokenDispositivo } from '../../lib/api'
+import { api, ApiError } from '../../lib/api'
 import { usarReconocimiento, usarVoz } from '../../lib/voz'
 
 export default function PaginaElla() {
-  const [token, setToken] = useState<string | null>(null)
   const [config, setConfig] = useState<ConfiguracionPublicaDTO | null>(null)
   const [sesion, setSesion] = useState<SesionDTO | null>(null)
   const [turnos, setTurnos] = useState<TurnoDTO[]>([])
@@ -42,58 +41,70 @@ export default function PaginaElla() {
     }
   }, [])
 
-  useEffect(() => {
-    const parametros = new URLSearchParams(window.location.search)
-    const deUrl = parametros.get('t')
-    const guardado = tokenDispositivo()
-    const elegido = deUrl ?? guardado
-    if (!elegido) {
-      setError('Este enlace no es válido. Pide a tu familia un enlace nuevo.')
-      return
-    }
-    guardarTokenDispositivo(elegido)
-    setToken(elegido)
-  }, [])
-
-  const cargar = useCallback(async (tokenActual: string) => {
+  const cargar = useCallback(async () => {
     setError(null)
     try {
-      const configuracion = await api<ConfiguracionPublicaDTO>('/api/v1/ella/config', {
-        token: tokenActual
-      })
+      const configuracion = await api<ConfiguracionPublicaDTO>('/api/v1/ella/config')
       setConfig(configuracion)
-      const respuestaSesion = await api<{ sesion: SesionDTO | null }>('/api/v1/ella/sesion', {
-        token: tokenActual
-      })
+      const respuestaSesion = await api<{ sesion: SesionDTO | null }>('/api/v1/ella/sesion')
       let sesionActual = respuestaSesion.sesion
       if (!sesionActual) {
         const creada = await api<{ sesion: SesionDTO }>('/api/v1/ella/sesiones', {
-          metodo: 'POST',
-          token: tokenActual
+          metodo: 'POST'
         })
         sesionActual = creada.sesion
       }
       setSesion(sesionActual)
       setCerrada(sesionActual.estado === 'cerrada')
       const lista = await api<{ items: TurnoDTO[] }>(
-        `/api/v1/ella/sesiones/${sesionActual.id}/turnos?limit=50`,
-        { token: tokenActual }
+        `/api/v1/ella/sesiones/${sesionActual.id}/turnos?limit=50`
       )
       setTurnos(
         [...lista.items].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       )
     } catch (motivo) {
       setError(
-        motivo instanceof ApiError
+        motivo instanceof ApiError && motivo.status !== 401
           ? motivo.message
-          : 'No se pudo abrir la conversación. Inténtalo de nuevo.'
+          : 'Este enlace no es válido. Pide a tu familia un enlace nuevo.'
       )
     }
   }, [])
 
+  // El enlace del móvil llega en `?t=`. Se canjea por una cookie HttpOnly y se
+  // borra de la barra de direcciones (y del historial) en el mismo paso.
   useEffect(() => {
-    if (token) void cargar(token)
-  }, [token, cargar])
+    let vivo = true
+    const arrancar = async (): Promise<void> => {
+      const parametros = new URLSearchParams(window.location.search)
+      const deUrl = parametros.get('t')
+      if (deUrl) {
+        parametros.delete('t')
+        const resto = parametros.toString()
+        window.history.replaceState(
+          {},
+          '',
+          `${window.location.pathname}${resto ? `?${resto}` : ''}`
+        )
+        try {
+          await api('/api/v1/ella/enlace', { metodo: 'POST', cuerpo: { token: deUrl } })
+        } catch (motivo) {
+          if (!vivo) return
+          setError(
+            motivo instanceof ApiError
+              ? motivo.message
+              : 'Este enlace no es válido. Pide a tu familia un enlace nuevo.'
+          )
+          return
+        }
+      }
+      if (vivo) await cargar()
+    }
+    void arrancar()
+    return () => {
+      vivo = false
+    }
+  }, [cargar])
 
   const turnosOrdenados = useMemo(
     () => [...turnos].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
@@ -119,12 +130,11 @@ export default function PaginaElla() {
   }, [pregunta, voz])
 
   useEffect(() => {
-    if (!pendiente || !token || !sesion) return
+    if (!pendiente || !sesion) return
     const intervalo = window.setInterval(async () => {
       try {
         const lista = await api<{ items: TurnoDTO[] }>(
-          `/api/v1/ella/sesiones/${sesion.id}/turnos?limit=50`,
-          { token }
+          `/api/v1/ella/sesiones/${sesion.id}/turnos?limit=50`
         )
         setTurnos([...lista.items].sort((a, b) => a.createdAt.localeCompare(b.createdAt)))
       } catch {
@@ -132,14 +142,14 @@ export default function PaginaElla() {
       }
     }, 1500)
     return () => window.clearInterval(intervalo)
-  }, [pendiente, token, sesion])
+  }, [pendiente, sesion])
 
   const enviar = useCallback(
     async (
       textoEnvio: string | null,
       audio: { blob: Blob; duracionMs: number } | null = null
     ) => {
-      if (!token || !sesion || envioEnCurso.current) return
+      if (!sesion || envioEnCurso.current) return
       if (!textoEnvio && !audio) return
       envioEnCurso.current = true
       setEnviando(true)
@@ -157,7 +167,7 @@ export default function PaginaElla() {
         }
         const respuesta = await api<{ turno: TurnoDTO }>(
           `/api/v1/ella/sesiones/${sesion.id}/turnos`,
-          { metodo: 'POST', token, formulario }
+          { metodo: 'POST', formulario }
         )
         setTurnos((previos) =>
           [...previos, respuesta.turno].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
@@ -176,7 +186,7 @@ export default function PaginaElla() {
         setEnviando(false)
       }
     },
-    [token, sesion, reconocimiento]
+    [sesion, reconocimiento]
   )
 
   useEffect(() => {
@@ -250,11 +260,11 @@ export default function PaginaElla() {
   }
 
   const cerrarSesion = async (): Promise<void> => {
-    if (!token || !sesion) return
+    if (!sesion) return
     try {
       const respuesta = await api<{ sesion: SesionDTO }>(
         `/api/v1/ella/sesiones/${sesion.id}/cerrar`,
-        { metodo: 'POST', token }
+        { metodo: 'POST' }
       )
       setSesion(respuesta.sesion)
       setCerrada(true)
@@ -265,16 +275,14 @@ export default function PaginaElla() {
   }
 
   const iniciarNueva = async (): Promise<void> => {
-    if (!token) return
     try {
       const respuesta = await api<{ sesion: SesionDTO }>('/api/v1/ella/sesiones', {
-        metodo: 'POST',
-        token
+        metodo: 'POST'
       })
       setSesion(respuesta.sesion)
       setCerrada(false)
       setTurnos([])
-      await cargar(token)
+      await cargar()
     } catch {
       setError('No se pudo abrir una nueva conversación.')
     }
@@ -308,7 +316,7 @@ export default function PaginaElla() {
             <p className="text-[24px] font-semibold text-error">{error}</p>
             <button
               type="button"
-              onClick={() => token && cargar(token)}
+              onClick={() => void cargar()}
               className="mt-3 min-h-[64px] rounded-2xl bg-error px-4 text-[24px] font-semibold text-white"
             >
               Reintentar

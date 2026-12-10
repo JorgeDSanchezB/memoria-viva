@@ -72,6 +72,15 @@ export const limitesSchema = z.object({
     loginVentanaMs: z.number().int().min(0),
     enlaceDispositivoDias: z.number().int().min(0),
     origenesPermitidos: z.array(z.string().url()),
+    /**
+     * Cookies de sesión. `HttpOnly` y `SameSite=Strict` van fijos en el código:
+     * son la razón de ser de la cookie, no una preferencia del despliegue.
+     */
+    sesion: z.object({
+      cookie: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+      cookieDispositivo: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+      sameSite: z.enum(['strict', 'lax'])
+    }),
     cabeceras: z.object({
       hstsMaxAgeSegundos: z.number().int().min(0),
       referrerPolicy: z.enum([

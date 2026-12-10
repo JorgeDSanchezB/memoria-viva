@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { api, ApiError, guardarTokenAdmin } from '../../../lib/api'
+import { api, ApiError } from '../../../lib/api'
 import { Boton } from '../../../components/atoms/Boton'
 
 export default function PaginaRegistro() {
@@ -19,11 +19,10 @@ export default function PaginaRegistro() {
     setCargando(true)
     setError(null)
     try {
-      const respuesta = await api<{ token: string }>('/api/v1/auth/registro', {
+      await api('/api/v1/auth/registro', {
         metodo: 'POST',
         cuerpo: { nombre, email, password }
       })
-      guardarTokenAdmin(respuesta.token)
       router.push('/admin')
     } catch (motivo) {
       setError(

@@ -23,6 +23,13 @@ info:
     consentimiento, enlaces, contraseña) quedan en `GET /api/v1/admin/auditoria`
     con la cuenta familiar, la fecha y la persona afectada. Los enlaces de
     dispositivo caducan (`seguridad.enlaceDispositivoDias`, 365 por defecto).
+
+    Sesión. El navegador de la familia autentica con una cookie `HttpOnly` +
+    `SameSite=Strict` que ponen `POST /api/v1/auth/login` y
+    `POST /api/v1/ella/enlace` (canje del `?t=`); `POST /api/v1/auth/logout` la
+    borra y la sesión caduca por inactividad. Los clientes de API pueden seguir
+    usando `Authorization: Bearer`. Una petición que cambia estado con cookie y
+    sin `Origin` recibe `403` (CSRF).
   contact:
     name: Familia Memoria Viva
 servers:

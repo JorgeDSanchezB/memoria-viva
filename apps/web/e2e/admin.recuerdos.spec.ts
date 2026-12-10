@@ -6,9 +6,8 @@ async function entrarComoFamiliar(page: Page): Promise<string> {
     data: { email: 'familia@memoriaviva.local', password: 'familiar-demo-2026' }
   })
   const cuerpo = (await respuesta.json()) as { token: string }
-  await page.addInitScript((token: string) => {
-    window.localStorage.setItem('mv_admin_token', token)
-  }, cuerpo.token)
+  // La sesión queda en la cookie del contexto; el token solo se usa en las
+  // llamadas de API de la prueba.
   return cuerpo.token
 }
 

@@ -4,19 +4,19 @@ import { useMemo, type ComponentType } from 'react'
 import type { RecuerdoDTO, EsquemaRecuerdosDTO, TipoRecuerdoDTO } from '@memoria-viva/shared'
 import { Etiqueta } from '../atoms/Tarjeta'
 import { formatearFecha, formatearValor } from '../../lib/formato'
-import { tokenAdmin } from '../../lib/api'
 
-/** Foto del recuerdo. El token va en la URL porque <img> no envía cabeceras. */
+/**
+ * Foto del recuerdo. La sesión viaja en una cookie HttpOnly, así que la
+ * etiqueta <img> la manda sola: el token no aparece en la URL.
+ */
 export function FotoRecuerdo({ refFoto }: { refFoto: string }) {
-  const token = tokenAdmin()
-  if (!token) return null
   const [personaId, archivo] = refFoto.split('/')
   if (!personaId || !archivo) return null
   return (
     <figure className="overflow-hidden rounded-2xl border border-stone-200 bg-stone-50">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`/api/v1/fotos/${encodeURIComponent(personaId)}/${encodeURIComponent(archivo)}?t=${encodeURIComponent(token)}`}
+        src={`/api/v1/fotos/${encodeURIComponent(personaId)}/${encodeURIComponent(archivo)}`}
         alt="Foto del recuerdo"
         className="max-h-80 w-full object-cover"
         loading="lazy"

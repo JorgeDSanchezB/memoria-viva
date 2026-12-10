@@ -1,14 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import type {
   EsquemaRecuerdosDTO,
   PersonaDTO,
   RecuerdoDTO,
   TipoRecuerdoDTO
 } from '@memoria-viva/shared'
-import { api, tokenAdmin } from '../../../lib/api'
+import { api } from '../../../lib/api'
 import { useCarga } from '../../../lib/useCarga'
 import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
@@ -31,12 +30,6 @@ interface PaginaRecuerdos {
 }
 
 export default function PaginaRecuerdos() {
-  const router = useRouter()
-  const token = tokenAdmin()
-  useEffect(() => {
-    if (!token) router.replace('/admin/login')
-  }, [token, router])
-
   const [items, setItems] = useState<RecuerdoDTO[]>([])
   const [cursor, setCursor] = useState<string | null>(null)
   const [tieneMas, setTieneMas] = useState(false)
@@ -180,7 +173,8 @@ export default function PaginaRecuerdos() {
         `/api/v1/admin/personas/${carga.datos.personaId}/fotos`,
         {
           method: 'POST',
-          headers: token ? { authorization: `Bearer ${token}` } : {},
+          // La sesión va en la cookie HttpOnly; el navegador la añade sola.
+          credentials: 'same-origin',
           body: cuerpo
         }
       )
@@ -286,7 +280,7 @@ export default function PaginaRecuerdos() {
                     {foto ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={`${foto.url}?t=${encodeURIComponent(token ?? '')}`}
+                        src={foto.url}
                         alt="Vista previa de la foto"
                         className="mt-2 h-32 rounded-xl object-cover"
                       />

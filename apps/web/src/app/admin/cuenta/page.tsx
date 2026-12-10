@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { api, ApiError, tokenAdmin } from '../../../lib/api'
+import { api, ApiError } from '../../../lib/api'
 import { Boton } from '../../../components/atoms/Boton'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
 
@@ -24,10 +24,6 @@ export default function PaginaCuenta() {
   const [cargando, setCargando] = useState(false)
 
   useEffect(() => {
-    if (!tokenAdmin()) {
-      router.replace('/admin/login')
-      return
-    }
     void api<{ familiar: Sesion }>('/api/v1/auth/sesion')
       .then((r) => setFamiliar(r.familiar))
       .catch(() => router.replace('/admin/login'))

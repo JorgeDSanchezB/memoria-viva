@@ -81,7 +81,12 @@ navegador y puede implicar al fabricante del navegador; para evitarlo, usa
 
 - Contraseñas con scrypt y salt aleatorio; nunca en claro.
 - Tokens de dispositivo aleatorios de 32 bytes, guardados solo como hash,
-  revocables y con caducidad (`seguridad.enlaceDispositivoDias`, 365 días).
+  revocables y con caducidad (`seguridad.enlaceDispositivoDias`, 365 días). El
+  enlace se canjea al abrirlo por una cookie `HttpOnly` y desaparece de la
+  barra de direcciones.
+- La sesión del panel vive en una cookie `HttpOnly` + `SameSite=Strict`: el
+  navegador no guarda el token en ningún sitio que un script pueda leer. Caduca
+  por inactividad (`JWT_TTL_HOURS`, 12 horas) y cerrar sesión la borra.
 - Fotos servidas con autorización; nunca con URL pública adivinable.
 - El panel guarda un registro de auditoría de las acciones sensibles (exportar,
   borrar, cambiar el consentimiento o los enlaces) con la cuenta y la fecha; no

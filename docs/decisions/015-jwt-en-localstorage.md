@@ -1,6 +1,11 @@
 # ADR 015: el JWT del panel sigue en `localStorage`
 
-**Estado**: aceptada, con reservas.
+**Estado**: sustituida por el [ADR 017](017-sesion-en-cookie-httponly.md).
+
+> Se conserva como historia. Su razonamiento sobre la CSP sigue en pie, pero el
+> token ya no vive en `localStorage`: el ADR 017 lo lleva a una cookie
+> `HttpOnly` + `SameSite=Strict`, con canje del enlace del móvil y regla de
+> origen para las peticiones con cookie.
 
 ## Problema
 

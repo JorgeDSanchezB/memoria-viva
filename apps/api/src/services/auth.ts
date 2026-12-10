@@ -26,6 +26,8 @@ export interface SesionDispositivo {
   token: string
   personaId: string
   persona: Persona
+  /** Caducidad del enlace; `null` si no caduca. */
+  expiresAt: Date | null
 }
 
 export function hashPassword(password: string): string {
@@ -143,6 +145,15 @@ export class ServicioAuth {
     return `${cabecera}.${cuerpo}.${firma}`
   }
 
+  /**
+   * Emite un token nuevo para una sesión ya verificada. Se usa al renovar la
+   * cookie: la sesión del panel caduca por inactividad, no por la hora del
+   * acceso. La firma sigue siendo la misma; solo cambia la caducidad.
+   */
+  renovarToken(familiarId: string, rol: string): string {
+    return this.firmar(familiarId, rol)
+  }
+
   async verificarJwt(token: string): Promise<SesionAdmin> {
     const partes = token.split('.')
     if (partes.length !== 3) throw new ErrorAutenticacion('Sesión inválida.')
@@ -208,6 +219,11 @@ export class ServicioAuth {
     const persona = await this.repos.personas.obtenerPorId(registro.personaId)
     if (!persona) throw new ErrorNoEncontrado('La persona vinculada al enlace ya no existe.')
     await this.repos.dispositivos.tocarUso(registro.id, new Date())
-    return { token, personaId: persona.id, persona }
+    return {
+      token,
+      personaId: persona.id,
+      persona,
+      expiresAt: registro.expiresAt ?? null
+    }
   }
 }

@@ -47,6 +47,11 @@ export const envSchema = z
 
     JWT_SECRET: z.string().min(16),
     JWT_TTL_HOURS: z.coerce.number().int().positive().default(12),
+    /**
+     * `Secure` en las cookies de sesión. Por defecto va activo en producción.
+     * Un despliegue de desarrollo servido por HTTP lo pone a `false`.
+     */
+    COOKIE_SECURE: z.enum(['true', 'false']).optional(),
     ALERTAS_NOTIFICACION: z.enum(['log', 'webhook', 'ninguno']).default('log'),
     ALERTAS_WEBHOOK_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
     ALERTAS_WEBHOOK_TOKEN: opcionalNoVacio,
@@ -161,6 +166,15 @@ export const envSchema = z
   })
 
 export type Env = z.infer<typeof envSchema>
+
+/**
+ * ¿La cookie de sesión lleva `Secure`? En producción sí, salvo que se apague a
+ * propósito; en desarrollo y pruebas no, para que funcione por HTTP.
+ */
+export function cookieSegura(env: Pick<Env, 'COOKIE_SECURE' | 'NODE_ENV'>): boolean {
+  if (env.COOKIE_SECURE !== undefined) return env.COOKIE_SECURE === 'true'
+  return env.NODE_ENV === 'production'
+}
 
 export function cargarEnv(fuente: Record<string, string | undefined> = process.env): Env {
   const resultado = envSchema.safeParse(fuente)

@@ -1,9 +1,8 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import type { ConsentimientoDTO, PersonaDTO } from '@memoria-viva/shared'
-import { api, ApiError, descargarConToken, tokenAdmin } from '../../../lib/api'
+import { api, ApiError, descargar } from '../../../lib/api'
 import { useCarga } from '../../../lib/useCarga'
 import { elegirPersona } from '../../../lib/persona'
 import { NavAdmin } from '../../../components/organisms/NavAdmin'
@@ -69,12 +68,6 @@ function fechaCorta(iso: string): string {
 }
 
 export default function PaginaAjustes() {
-  const router = useRouter()
-  const token = tokenAdmin()
-  useEffect(() => {
-    if (!token) router.replace('/admin/login')
-  }, [token, router])
-
   const [mensaje, setMensaje] = useState<string | null>(null)
   const [enlace, setEnlace] = useState<string | null>(null)
   const [confirmacion, setConfirmacion] = useState('')
@@ -185,11 +178,10 @@ export default function PaginaAjustes() {
   }
 
   const exportar = async (): Promise<void> => {
-    if (!carga.datos || !token) return
+    if (!carga.datos) return
     try {
-      const resultado = await descargarConToken(
-        `/api/v1/admin/personas/${carga.datos.persona.id}/exportacion`,
-        token
+      const resultado = await descargar(
+        `/api/v1/admin/personas/${carga.datos.persona.id}/exportacion`
       )
       const url = URL.createObjectURL(resultado.blob)
       const enlaceDescarga = document.createElement('a')

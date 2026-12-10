@@ -19,30 +19,16 @@ export class ApiError extends Error {
   }
 }
 
-export const CLAVE_TOKEN_ADMIN = 'mv_admin_token'
-export const CLAVE_TOKEN_DISPOSITIVO = 'mv_dispositivo_token'
-
-export function tokenAdmin(): string | null {
-  if (typeof window === 'undefined') return null
-  return window.localStorage.getItem(CLAVE_TOKEN_ADMIN)
-}
-
-export function tokenDispositivo(): string | null {
-  if (typeof window === 'undefined') return null
-  return window.localStorage.getItem(CLAVE_TOKEN_DISPOSITIVO)
-}
-
-export function guardarTokenAdmin(token: string): void {
-  window.localStorage.setItem(CLAVE_TOKEN_ADMIN, token)
-}
-
-export function guardarTokenDispositivo(token: string): void {
-  window.localStorage.setItem(CLAVE_TOKEN_DISPOSITIVO, token)
-  window.sessionStorage.setItem(CLAVE_TOKEN_DISPOSITIVO, token)
-}
-
-export function borrarTokenAdmin(): void {
-  window.localStorage.removeItem(CLAVE_TOKEN_ADMIN)
+/**
+ * El token del panel ya no vive en el navegador: viaja en una cookie HttpOnly
+ * que el JavaScript no puede leer. Por eso aquí no hay nada que guardar ni que
+ * borrar: `fetch` manda la cookie sola en las peticiones al mismo origen.
+ */
+function redirigirAlLogin(): void {
+  if (typeof window === 'undefined') return
+  if (!window.location.pathname.startsWith('/admin')) return
+  if (window.location.pathname.startsWith('/admin/login')) return
+  window.location.assign('/admin/login')
 }
 
 interface OpcionesPeticion {
@@ -50,25 +36,31 @@ interface OpcionesPeticion {
   cuerpo?: unknown
   /** Envía el cuerpo como multipart/form-data (audio binario). */
   formulario?: FormData
-  token?: string | null
   raw?: boolean
 }
 
-export async function api<T>(ruta: string, opciones: OpcionesPeticion = {}): Promise<T> {
+async function pedir(
+  ruta: string,
+  opciones: OpcionesPeticion = {}
+): Promise<Response> {
   const cabeceras: Record<string, string> = {}
   const esFormulario = opciones.formulario !== undefined
   if (opciones.cuerpo !== undefined && !esFormulario) cabeceras['content-type'] = 'application/json'
-  const token = opciones.token === undefined ? tokenAdmin() : opciones.token
-  if (token) cabeceras.authorization = `Bearer ${token}`
-  const respuesta = await fetch(ruta, {
+  return fetch(ruta, {
     method: opciones.metodo ?? 'GET',
     headers: cabeceras,
+    // Same-origin incluye la cookie de sesión; nunca se envía a otro sitio.
+    credentials: 'same-origin',
     body: esFormulario
       ? opciones.formulario
       : opciones.cuerpo !== undefined
         ? JSON.stringify(opciones.cuerpo)
         : undefined
   })
+}
+
+export async function api<T>(ruta: string, opciones: OpcionesPeticion = {}): Promise<T> {
+  const respuesta = await pedir(ruta, opciones)
   if (opciones.raw) {
     if (!respuesta.ok) throw new ApiError(respuesta.status, 'peticion', 'No se pudo descargar.')
     return respuesta as unknown as T
@@ -82,6 +74,7 @@ export async function api<T>(ruta: string, opciones: OpcionesPeticion = {}): Pro
     cuerpo = null
   }
   if (!respuesta.ok) {
+    if (respuesta.status === 401) redirigirAlLogin()
     const problema = cuerpo as ProblemaDTO | null
     throw new ApiError(
       respuesta.status,
@@ -93,12 +86,15 @@ export async function api<T>(ruta: string, opciones: OpcionesPeticion = {}): Pro
   return cuerpo as T
 }
 
-export async function descargarConToken(
-  ruta: string,
-  token: string
+/** Descarga un binario (libro o exportación) con la sesión de la cookie. */
+export async function descargar(
+  ruta: string
 ): Promise<{ blob: Blob; nombre: string; tipo: string }> {
-  const respuesta = await fetch(ruta, { headers: { authorization: `Bearer ${token}` } })
-  if (!respuesta.ok) throw new ApiError(respuesta.status, 'peticion', 'No se pudo descargar.')
+  const respuesta = await pedir(ruta)
+  if (!respuesta.ok) {
+    if (respuesta.status === 401) redirigirAlLogin()
+    throw new ApiError(respuesta.status, 'peticion', 'No se pudo descargar.')
+  }
   const disposicion = respuesta.headers.get('content-disposition') ?? ''
   const coincide = disposicion.match(/filename="([^"]+)"/)
   return {

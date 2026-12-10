@@ -56,11 +56,14 @@ export async function sembrarDemo(
   const hash = hashToken(opciones.token)
   const tokenExistente = await repos.dispositivos.buscarPorHash(hash)
   if (!tokenExistente) {
+    // Misma caducidad que un enlace creado desde el panel: el seed no debe
+    // inventarse un enlace eterno.
+    const dias = config.limites.seguridad.enlaceDispositivoDias
     await repos.dispositivos.crear({
       personaId: persona.id,
       tokenHash: hash,
       nombre: 'Móvil de la usuaria',
-      expiresAt: null
+      expiresAt: dias > 0 ? new Date(Date.now() + dias * 24 * 3600 * 1000) : null
     })
   }
 

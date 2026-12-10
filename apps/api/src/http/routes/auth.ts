@@ -1,7 +1,8 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyReply } from 'fastify'
 import type { Contenedor } from '../../container.js'
 import { cambioPasswordSchema, loginSchema, registroSchema } from '../schemas/index.js'
 import { exigirAdmin } from '../plugins/auth.js'
+import { borrarCookie, opcionesCookieSesion, ponerCookie } from '../plugins/cookies.js'
 import { ErrorAutenticacion, ErrorDemasiadasPeticiones } from '../../domain/errors.js'
 
 /** Clave de bloqueo por cuenta: el correo no distingue mayúsculas ni espacios. */
@@ -12,6 +13,12 @@ function claveCuenta(email: string): string {
 export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): Promise<void> {
   const expiraEn = (): string =>
     new Date(Date.now() + contenedor.env.JWT_TTL_HOURS * 3600 * 1000).toISOString()
+
+  const cookie = contenedor.config.limites.seguridad.sesion.cookie
+
+  /** La sesión del panel viaja en una cookie HttpOnly, no en el JavaScript. */
+  const abrirSesion = (reply: FastifyReply, token: string): void =>
+    ponerCookie(reply, cookie, token, opcionesCookieSesion(contenedor))
 
   app.post(
     '/api/v1/auth/login',
@@ -54,6 +61,7 @@ export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): P
       // Un acceso correcto limpia la cuenta; el contador de la IP sigue su
       // ventana, que es lo que frena a quien prueba muchas cuentas.
       await contenedor.bloqueoLogin.limpiar(cuenta)
+      abrirSesion(reply, resultado.token)
       return {
         token: resultado.token,
         familiar: resultado.familiar,
@@ -80,6 +88,8 @@ export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): P
         datos.email,
         datos.password
       )
+      // La familia recién creada queda con la sesión abierta, como en el login.
+      ponerCookie(reply, cookie, resultado.token, opcionesCookieSesion(contenedor))
       return reply.code(201).send({
         token: resultado.token,
         familiar: resultado.familiar,
@@ -102,5 +112,14 @@ export async function rutasAuth(app: FastifyInstance, contenedor: Contenedor): P
       { accion: 'password.cambiar', entidad: 'familiar', entidadId: admin.familiarId }
     )
     return { actualizado: true }
+  })
+
+  /**
+   * Cerrar sesión. Se invalida la cookie en el navegador; el token en sí no se
+   * puede revocar (es sin estado), pero deja de viajar y caduca solo.
+   */
+  app.post('/api/v1/auth/logout', async (_request, reply) => {
+    borrarCookie(reply, cookie, opcionesCookieSesion(contenedor))
+    return { cerrado: true }
   })
 }

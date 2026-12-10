@@ -42,3 +42,29 @@ test('el micrófono solo se permite donde se graba', async ({ page }) => {
   const enPanel = (await page.goto('/admin/login'))!.headers()['permissions-policy']
   expect(enPanel).toContain('microphone=()')
 })
+
+/**
+ * El token del panel ya no vive en el navegador: viaja en una cookie HttpOnly
+ * que el JavaScript no puede leer. Si alguien vuelve a guardarlo en
+ * localStorage, esta prueba falla.
+ */
+test('la sesión del panel va en cookie HttpOnly, no en localStorage', async ({ page }) => {
+  const respuesta = await page.request.post('/api/v1/auth/login', {
+    data: { email: 'familia@memoriaviva.local', password: 'familiar-demo-2026' }
+  })
+  expect(respuesta.status()).toBe(200)
+  const cookie = respuesta.headers()['set-cookie'] ?? ''
+  expect(cookie.toLowerCase()).toContain('httponly')
+  expect(cookie).toContain('SameSite=Strict')
+  expect(cookie).toContain('Path=/')
+
+  await page.goto('/admin')
+  await expect(page.getByText('Accesos rápidos')).toBeVisible({ timeout: 30000 })
+
+  const navegador = await page.evaluate(() => ({
+    cookies: document.cookie,
+    almacen: JSON.stringify(window.localStorage)
+  }))
+  expect(navegador.cookies).not.toContain('mv_sesion')
+  expect(navegador.almacen).not.toContain('mv_admin_token')
+})

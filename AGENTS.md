@@ -61,7 +61,7 @@ apps/web/src/middleware   cabeceras de seguridad y CSP con nonce
 apps/web/public/sw.js     service worker (precache de la shell)
 apps/web/e2e              pruebas Playwright
 config                    límites, preguntas, tipos, alertas, esquema JSON
-docs/decisions            ADR 001-016
+docs/decisions            ADR 001-017
 docs/api                  OpenAPI
 docs/amenazas.md          modelo de amenazas
 ```
@@ -87,14 +87,14 @@ docs/amenazas.md          modelo de amenazas
 - Cursor opaco y virtualización (ADR 012).
 - Pruebas de integración sin Docker en este entorno (ADR 013).
 - Blindaje anti-abuso: CSP con nonce, límites por ruta y bloqueo de login (ADR 014).
-- El JWT del panel sigue en `localStorage`, con CSP y sin puntos de inyección (ADR 015).
+- La sesión del panel y la del móvil viven en cookies `HttpOnly` + `SameSite=Strict`, con caducidad por inactividad y CSRF por origen (ADR 017, sustituye al 015).
 - Auditoría en base de datos, caducidad de enlaces de dispositivo y contadores compartidos opt-in con Redis (ADR 016).
 
 ## Registro de fases
 
 | Fase | Estado | Evidencia |
 | --- | --- | --- |
-| 1. Plan estratégico | Completada | README, ADR 001-016 |
+| 1. Plan estratégico | Completada | README, ADR 001-017 |
 | 2. Modelado de datos | Completada | `prisma/schema.prisma`, migración, JSON Schema |
 | 3. Contratos API | Completada | `docs/api/openapi.yaml`, rutas y esquemas Zod |
 | 4. Inserción extensibles | Completada | `RecuerdoFactory`, validador de esquema, pruebas |
@@ -109,8 +109,8 @@ docs/amenazas.md          modelo de amenazas
 caducidad de enlaces y contadores (verificado antes de commitear).
 
 - `npm run build`: shared, API y web compilan (Next 16.5.1 con Turbopack).
-- `npm test`: 88 pruebas en 21 archivos, todas pasan.
-- `npm run test:e2e`: 22 ejecuciones en 8 specs, todas pasan. Son 20 casos declarados en 7 specs más los 2 del proyecto `service-worker` (el de viewports se repite en tres tamaños más una comprobación extra).
+- `npm test`: 93 pruebas en 22 archivos, todas pasan.
+- `npm run test:e2e`: 23 ejecuciones en 8 specs, todas pasan. Son 21 casos declarados en 7 specs más los 2 del proyecto `service-worker` (el de viewports se repite en tres tamaños más una comprobación extra).
 - `npm run config:validate`: configuración y entorno válidos.
 - `npm audit`: 6 avisos, todos en `vitest`/`vite` (herramientas de prueba, no se despliegan).
 - CSP con nonce: comprobada sobre el HTML servido, no solo sobre la cabecera. Todas las etiquetas `<script>` llevan el nonce de la respuesta (`apps/web/e2e/seguridad.spec.ts`).
@@ -118,6 +118,8 @@ caducidad de enlaces y contadores (verificado antes de commitear).
 - `docker compose up --build`: **no verificado en este entorno** porque Docker no está disponible. El compose y los Dockerfiles están escritos y revisados estáticamente; la verificación se reproduce con los comandos del README. Las migraciones `20261209120000_capitulo_texto` y `20261210153000_auditoria` tampoco se han aplicado contra un PostgreSQL real.
 - Proveedor real: `IA_PROVIDER=tokenharbor` verificado con una llamada de ida y vuelta (modelo `deepseek-v4.1-flash:free`); la cuenta no tiene saldo para modelos de pago.
 - Service worker: verificado con el navegador, incluida la apertura de `/ella` sin red y la comprobación de que nada de `/api/` queda en la caché.
+- Cookie de sesión: comprobada en Chromium a través del proxy de Next. La respuesta del login trae `HttpOnly`/`SameSite=Strict`, el panel funciona con la cookie sola y ni `document.cookie` ni `localStorage` contienen el token (`e2e/seguridad.spec.ts`).
+- `COOKIE_SECURE`: por defecto activo en producción y apagado en desarrollo y pruebas (HTTP). Se puede forzar con la variable de entorno del mismo nombre.
 - Contadores de límites y de bloqueo de login: en memoria por defecto; con `CONTADORES_MODE=redis` se comparten entre instancias. Probado con un doble del cliente Redis, no contra un servidor Redis real.
 
 ## Traspaso: estado del trabajo (2026-12-09)
@@ -133,16 +135,15 @@ caducidad de enlaces y contadores (verificado antes de commitear).
 - **Auditoría del panel.** Tabla `registros_auditoria` (Prisma + repositorio en memoria), servicio de auditoría y `GET /api/v1/admin/auditoria` con cursor opaco. Se registran exportar, borrar, editar, otorgar o revocar, crear o revocar un enlace y cambiar la contraseña, con cuenta, IP, fecha y persona. El rastro sobrevive al borrado de la persona (sin clave foránea). Ajustes muestra la actividad. `test/auditoria.test.ts` (3 casos).
 - **Caducidad de los enlaces de dispositivo.** `seguridad.enlaceDispositivoDias` (365 por defecto, `0` desactiva): `crearDispositivo` fija `expiresAt`, `autenticarDispositivo` lo rechaza caducado y Ajustes muestra la fecha. `test/dispositivo-caducidad.test.ts` (3 casos) y `e2e/admin.ajustes.spec.ts`.
 - **Contadores compartidos.** Puerto `AlmacenContadores` con adaptador de memoria y de Redis; `CONTADORES_MODE=redis` los comparte entre instancias y los límites por minuto de `@fastify/rate-limit` usan el mismo cliente. `test/contadores-redis.test.ts` (4 casos con un doble del cliente; sin servidor Redis real).
+- **Sesión en cookie `HttpOnly` (ADR 017).** El panel y el móvil usan cookies `HttpOnly` + `SameSite=Strict`; el enlace `?t=` se canjea una vez y desaparece de la URL; las fotos ya no lo llevan. Regla CSRF: una petición que cambia estado con cookie y sin `Origin` recibe `403`. La sesión se reemite en cada uso, así que caduca por inactividad (`JWT_TTL_HOURS`). `Bearer` sigue para clientes de API. `test/sesion-cookie.test.ts` (5 casos), `e2e/seguridad.spec.ts` (cookie sin token en el navegador) y `e2e/ella.flujos.spec.ts` (el `?t=` desaparece).
 
 ### Pendiente, en este orden
 
 1. **Verificar el despliegue real (bloqueante).** Nadie ha ejecutado `docker compose up --build` ni aplicado las migraciones contra un PostgreSQL real. Es lo primero que hay que hacer antes de enseñar esto a una familia. Reproducción en el README y en `docs/informe-arbitro.md`.
-2. **Migrar el JWT del panel a cookie `httpOnly` + `SameSite` (ADR 015).** Es el mayor riesgo que queda. Exige protección CSRF, decidir el sitio del panel y de la API, y rehacer el flujo del enlace de dispositivo, que hoy pasa el token en `?t=`.
-3. **Caducidad por inactividad del panel.** Hoy el token vale `JWT_TTL_HOURS` desde el acceso, aunque nadie use el panel.
-4. **Rol de solo lectura.** Solo hay `admin` y `editor`: quien entra al panel puede borrar y exportar todo.
-5. **Token de primer registro.** El alta de la primera familia está abierta hasta que existe una cuenta; con la API expuesta antes del primer arranque, cualquiera puede reclamarla.
-6. **Tope diario de turnos por persona.** Solo si aparece abuso; hoy basta el tope por sesión.
-7. **Segundo factor.** No hay 2FA. Decisión pendiente: para una familia con una sola cuenta compartida, un segundo factor añade una recuperación que puede dejar fuera a quien cuida.
+2. **Rol de solo lectura.** Solo hay `admin` y `editor`: quien entra al panel puede borrar y exportar todo.
+3. **Token de primer registro.** El alta de la primera familia está abierta hasta que existe una cuenta; con la API expuesta antes del primer arranque, cualquiera puede reclamarla.
+4. **Tope diario de turnos por persona.** Solo si aparece abuso; hoy basta el tope por sesión.
+5. **Segundo factor.** No hay 2FA. Decisión pendiente: para una familia con una sola cuenta compartida, un segundo factor añade una recuperación que puede dejar fuera a quien cuida.
 
 ### Cómo retomar
 
