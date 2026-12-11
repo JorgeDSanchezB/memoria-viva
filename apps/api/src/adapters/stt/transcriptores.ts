@@ -27,16 +27,28 @@ export class WebSpeechTranscriptor implements Transcriptor {
 export class DemoTranscriptor implements Transcriptor {
   readonly modo = 'demo'
 
+  /**
+   * Texto que se devuelve cuando el navegador no ha transcrito nada. Va marcado
+   * como demo a propósito: así el recorrido completo (turno → recuerdo) se
+   * puede probar sin motor de voz, y quien lo lea sabe que no es lo que dijo la
+   * persona.
+   */
+  static readonly TEXTO_DEMO =
+    'Esto es una respuesta de ejemplo del modo demostración, porque este navegador no ha transcrito la voz.'
+
   async transcribir(peticion: PeticionTranscripcion): Promise<ResultadoTranscripcion> {
-    if (!peticion.textoAlternativo?.trim()) {
-      throw new ErrorDominio(
-        'stt_sin_texto',
-        'No se recibió texto transcrito. El audio queda guardado para reintentar.'
-      )
+    const alternativo = peticion.textoAlternativo?.trim()
+    if (alternativo) {
+      return { texto: alternativo, confianza: 1, origen: 'demo' }
     }
+    if (!peticion.audio || peticion.audio.length === 0) {
+      throw new ErrorDominio('stt_sin_audio', 'No hay audio que transcribir.')
+    }
+    // Sin motor de voz no hay transcripción real: se devuelve el texto de demo
+    // en vez de dejar el turno en requiere_revision y romper la conversación.
     return {
-      texto: peticion.textoAlternativo.trim(),
-      confianza: 1,
+      texto: DemoTranscriptor.TEXTO_DEMO,
+      confianza: 0,
       origen: 'demo'
     }
   }

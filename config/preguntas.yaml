@@ -30,15 +30,18 @@ preguntas:
   - id: infancia-02
     etapa: infancia
     texto: ¿Cómo era una mañana cualquiera en tu casa cuando eras niña?
+    textoMasculino: ¿Cómo era una mañana cualquiera en tu casa cuando eras niño?
   - id: infancia-03
     etapa: infancia
     texto: ¿A qué jugabas con tus amigas o tus hermanos?
+    textoMasculino: ¿A qué jugabas con tus amigos o tus hermanos?
   - id: infancia-04
     etapa: infancia
     texto: ¿Qué ollas, olores o comidas recuerdas de la cocina de tu madre?
   - id: infancia-05
     etapa: infancia
     texto: ¿Quién te cuidaba cuando estabas enferma?
+    textoMasculino: ¿Quién te cuidaba cuando estabas enfermo?
   - id: infancia-06
     etapa: infancia
     texto: ¿Qué te enseñó tu abuela y se te quedó para siempre?
@@ -59,6 +62,7 @@ preguntas:
   - id: juventud-02
     etapa: juventud
     texto: ¿Cómo conociste a tus amigas de toda la vida?
+    textoMasculino: ¿Cómo conociste a tus amigos de toda la vida?
   - id: juventud-03
     etapa: juventud
     texto: ¿Qué estudiaste o qué trabajo aprendiste siendo joven?
@@ -146,6 +150,7 @@ preguntas:
   - id: vejez-02
     etapa: vejez
     texto: ¿Qué consejo le darías a una niña que empieza la vida?
+    textoMasculino: ¿Qué consejo le darías a un niño que empieza la vida?
   - id: vejez-03
     etapa: vejez
     texto: ¿Qué te da paz al final del día?
@@ -164,6 +169,7 @@ preguntas:
   - id: vejez-08
     etapa: vejez
     texto: ¿Qué te gustaría decirte a ti misma cuando eras joven?
+    textoMasculino: ¿Qué te gustaría decirte a ti mismo cuando eras joven?
   - id: vejez-09
     etapa: vejez
     texto: Si pudieras dar un mensaje a tu familia dentro de veinte años, ¿qué le dirías?

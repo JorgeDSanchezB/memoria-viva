@@ -171,6 +171,9 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
   )
   const consentimiento = new ServicioConsentimiento(repos)
   const notificador = opciones.notificador ?? construirNotificador(env)
+  // Los recuerdos se crean antes que el procesador: cada turno respondido deja
+  // un borrador en el archivo, y el procesador necesita ese servicio.
+  const recuerdos = new ServicioRecuerdos(repos, config)
   const procesador = new ProcesadorTurnos(
     repos,
     config,
@@ -178,13 +181,13 @@ export function crearContenedor(opciones: OpcionesContenedor): Contenedor {
     transcriptor,
     almacen,
     consentimiento,
-    notificador
+    notificador,
+    recuerdos
   )
   const libro = new ServicioLibro(repos, config, exportadores, {
     redactor: opciones.redactor ?? construirRedactor(env, config),
     fotos
   })
-  const recuerdos = new ServicioRecuerdos(repos, config)
 
   let cola = opciones.cola
   if (!cola) {

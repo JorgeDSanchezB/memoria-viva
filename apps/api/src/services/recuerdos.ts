@@ -1,6 +1,6 @@
 import type { Repositorios, FiltroRecuerdos } from '../ports/repositorios.js'
 import type { Configuracion } from '../config/index.js'
-import type { Recuerdo, ResultadoCreacionRecuerdo } from '../domain/types.js'
+import type { EstadoRecuerdo, Recuerdo, ResultadoCreacionRecuerdo } from '../domain/types.js'
 import { RecuerdoFactory } from '../domain/recuerdo-factory.js'
 import { ErrorNoEncontrado, ErrorValidacion } from '../domain/errors.js'
 
@@ -14,15 +14,32 @@ export class ServicioRecuerdos {
     this.factory = new RecuerdoFactory(config)
   }
 
+  /**
+   * Crea un recuerdo. `estadoInicial` permite que lo que sale de una
+   * conversación entre como borrador: lo escribe la IA a partir de lo que ella
+   * contó, así que la familia lo revisa antes de que llegue al libro. Un
+   * recuerdo con datos inválidos se queda siempre en requiere_revision.
+   */
   async crear(
     personaId: string,
-    datos: { tipo: string; atributos: Record<string, unknown> }
+    datos: {
+      tipo: string
+      atributos: Record<string, unknown>
+      sesionId?: string | null
+      turnoId?: string | null
+    },
+    opciones: { estadoInicial?: EstadoRecuerdo } = {}
   ): Promise<ResultadoCreacionRecuerdo> {
     const persona = await this.repos.personas.obtenerPorId(personaId)
     if (!persona) throw new ErrorNoEncontrado('La persona no existe.')
     const resultado = this.factory.crear({ personaId, ...datos })
-    const recuerdo = await this.repos.recuerdos.crear(resultado.recuerdo)
-    return { recuerdo, validacion: resultado.validacion }
+    const propuesto = resultado.recuerdo
+    const recuerdo =
+      opciones.estadoInicial && propuesto.estado !== 'requiere_revision'
+        ? { ...propuesto, estado: opciones.estadoInicial }
+        : propuesto
+    const guardado = await this.repos.recuerdos.crear(recuerdo)
+    return { recuerdo: guardado, validacion: resultado.validacion }
   }
 
   async obtener(id: string): Promise<Recuerdo> {

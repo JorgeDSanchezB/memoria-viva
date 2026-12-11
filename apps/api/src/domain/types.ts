@@ -10,8 +10,16 @@ export interface IEntity {
   createdAt: Date
 }
 
+/**
+ * Género gramatical de la persona acompañada. `null` = no consta, y entonces
+ * las preguntas y los textos usan un trato neutro. No es un dato de perfil:
+ * solo sirve para concordar en castellano.
+ */
+export type GeneroPersona = 'femenino' | 'masculino' | null
+
 export interface Persona extends IEntity {
   nombre: string
+  genero: GeneroPersona
   fechaNacimiento: Date | null
   biografia: string | null
   updatedAt: Date

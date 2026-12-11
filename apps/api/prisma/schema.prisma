@@ -68,6 +68,8 @@ enum RolFamiliar {
 model Persona {
   id              String           @id @default(uuid()) @db.Uuid
   nombre          String
+  /// Género gramatical para concordar en castellano: 'femenino' | 'masculino' | null.
+  genero          String?
   fechaNacimiento DateTime?        @map("fecha_nacimiento")
   biografia       String?
   createdAt       DateTime         @default(now()) @map("created_at")

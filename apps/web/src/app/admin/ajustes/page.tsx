@@ -118,6 +118,7 @@ export default function PaginaAjustes() {
   const [enlace, setEnlace] = useState<string | null>(null)
   const [confirmacion, setConfirmacion] = useState('')
   const [nombreNueva, setNombreNueva] = useState('')
+  const [generoNueva, setGeneroNueva] = useState<'' | 'femenino' | 'masculino'>('')
   const [diaNueva, setDiaNueva] = useState('')
   const [mesNueva, setMesNueva] = useState('')
   const [anioNueva, setAnioNueva] = useState('')
@@ -135,6 +136,7 @@ export default function PaginaAjustes() {
         metodo: 'POST',
         cuerpo: {
           nombre: nombreNueva,
+          ...(generoNueva ? { genero: generoNueva } : {}),
           ...(diaNueva && mesNueva && anioNueva
             ? {
                 fechaNacimiento: `${anioNueva}-${mesNueva.padStart(2, '0')}-${diaNueva.padStart(
@@ -146,6 +148,7 @@ export default function PaginaAjustes() {
         }
       })
       setNombreNueva('')
+      setGeneroNueva('')
       setDiaNueva('')
       setMesNueva('')
       setAnioNueva('')
@@ -153,6 +156,25 @@ export default function PaginaAjustes() {
       carga.recargar()
     } catch (motivo) {
       setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo crear la persona.')
+    }
+  }
+
+  /**
+   * El género solo sirve para concordar las preguntas («eras niña» / «eras
+   * niño»). Se guarda al momento porque el error se nota en la siguiente
+   * pregunta, no al cabo de un rato.
+   */
+  const cambiarGenero = async (valor: '' | 'femenino' | 'masculino'): Promise<void> => {
+    if (!carga.datos) return
+    try {
+      await api(`/api/v1/admin/personas/${carga.datos.persona.id}`, {
+        metodo: 'PATCH',
+        cuerpo: { genero: valor === '' ? null : valor }
+      })
+      setMensaje('Guardado. Las próximas preguntas usarán esa concordancia.')
+      carga.recargar()
+    } catch (motivo) {
+      setMensaje(motivo instanceof Error ? motivo.message : 'No se pudo guardar.')
     }
   }
 
@@ -355,7 +377,29 @@ export default function PaginaAjustes() {
                   Cada persona tiene su propia conversación, sus recuerdos y su libro. Cambia
                   entre ellas con el selector de arriba.
                 </p>
-                <form onSubmit={crearPersona} className="mt-3 space-y-3">
+                <div className="mt-5 rounded-xl border border-linea px-4 py-4">
+                  <label className="etiqueta-campo" htmlFor="genero-actual">
+                    Cómo se refiere a {carga.datos.persona.nombre}
+                  </label>
+                  <p className="mt-1 text-[15px] leading-relaxed text-tintaSuave">
+                    Solo cambia la concordancia de las preguntas. Si no lo indicas, se habla en
+                    neutro.
+                  </p>
+                  <select
+                    id="genero-actual"
+                    value={carga.datos.persona.genero ?? ''}
+                    onChange={(e) =>
+                      void cambiarGenero(e.target.value as '' | 'femenino' | 'masculino')
+                    }
+                    className="campo mt-2 max-w-[280px]"
+                  >
+                    <option value="">No consta (neutro)</option>
+                    <option value="femenino">Femenino — «eras niña»</option>
+                    <option value="masculino">Masculino — «eras niño»</option>
+                  </select>
+                </div>
+
+                <form onSubmit={crearPersona} className="mt-6 space-y-3">
                   <div>
                     <label className="block text-[17px] font-semibold" htmlFor="nombre-nueva">
                       Nombre
@@ -368,6 +412,23 @@ export default function PaginaAjustes() {
                       required
                       minLength={2}
                     />
+                  </div>
+                  <div>
+                    <label className="block text-[17px] font-semibold" htmlFor="genero-nueva">
+                      Género (opcional)
+                    </label>
+                    <select
+                      id="genero-nueva"
+                      value={generoNueva}
+                      onChange={(e) =>
+                        setGeneroNueva(e.target.value as '' | 'femenino' | 'masculino')
+                      }
+                      className="campo mt-1"
+                    >
+                      <option value="">No consta (neutro)</option>
+                      <option value="femenino">Femenino</option>
+                      <option value="masculino">Masculino</option>
+                    </select>
                   </div>
                   <fieldset>
                     <legend className="etiqueta-campo">Fecha de nacimiento (opcional)</legend>

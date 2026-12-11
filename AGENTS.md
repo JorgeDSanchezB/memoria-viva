@@ -141,14 +141,17 @@ docs/amenazas.md          modelo de amenazas
 | 7. Endurecimiento | Completada | audio multipart, onboarding, alertas externas, fotos, libro narrado, `/health`, OpenAPI y privacidad |
 | 8. Deuda y seguridad | Completada | purga de audio, dependencias, E2E de Ajustes/Libro, axe, service worker y blindaje anti-abuso. Queda por verificar el despliegue real (ver traspaso) |
 | 9. Sistema de diseño | Completada | revisión adversarial en 390x844 y 1280x800, tokens y escala tipográfica, `/ella` sin desbordes, panel/libro/ajustes con orilla común y columna de margen |
+| 10. Conversación → archivo | Completada | cada turno respondido deja un recuerdo en borrador; voz sin transcripción ya no rompe el turno; concordancia de género en las preguntas; envío duplicado corregido |
 
 ## Estado de verificación
 
-Última verificación completa: tras la fase 9. Build, 99 pruebas de API y 30
+Última verificación completa: tras la fase 10. Build, 106 pruebas de API y 30
 ejecuciones E2E (1 omitida, el spec de capturas) ejecutadas de verdad.
 
 - `npm run build`: shared, API y web compilan (Next 16.5.1 con Turbopack).
-- `npm test`: 99 pruebas en 25 archivos, todas pasan.
+- `npm test`: 106 pruebas en 26 archivos, todas pasan. Las 7 nuevas de
+  `conversacion-a-recuerdo.test.ts` cubren el hueco que dejaba la conversación
+  sin archivo.
 - `npm run test:e2e`: 30 ejecuciones pasan y 1 se omite (el spec de capturas). Incluye axe, seguridad, service worker y los tres tamaños de `/ella`.
 - `npm run config:validate`: configuración y entorno válidos.
 - `npm audit`: 6 avisos, todos en `vitest`/`vite` (herramientas de prueba, no se despliegan).

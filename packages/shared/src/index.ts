@@ -114,9 +114,12 @@ export const consentimientoSchema = z.object({
 
 export type ConsentimientoDTO = z.infer<typeof consentimientoSchema>
 
+export const generoPersonaSchema = z.enum(['femenino', 'masculino'])
+
 export const personaSchema = z.object({
   id: z.string().uuid(),
   nombre: z.string(),
+  genero: generoPersonaSchema.nullable(),
   fechaNacimiento: z.string().datetime().nullable(),
   createdAt: z.string().datetime()
 })

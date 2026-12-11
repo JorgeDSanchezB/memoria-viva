@@ -37,6 +37,7 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
     const datos = personaCrearSchema.parse(request.body)
     const persona = await c.repos.personas.crear({
       nombre: datos.nombre,
+      genero: datos.genero ?? null,
       fechaNacimiento: datos.fechaNacimiento ? new Date(datos.fechaNacimiento) : null,
       biografia: datos.biografia ?? null
     })
@@ -62,6 +63,7 @@ export async function rutasPersonas(app: FastifyInstance, c: Contenedor): Promis
     const datos = personaActualizarSchema.parse(request.body)
     const persona = await c.repos.personas.actualizar(id, {
       ...(datos.nombre !== undefined ? { nombre: datos.nombre } : {}),
+      ...(datos.genero !== undefined ? { genero: datos.genero } : {}),
       ...(datos.fechaNacimiento !== undefined
         ? { fechaNacimiento: datos.fechaNacimiento ? new Date(datos.fechaNacimiento) : null }
         : {}),

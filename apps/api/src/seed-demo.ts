@@ -1,7 +1,7 @@
-import type { Repositorios } from '../src/ports/repositorios.js'
-import type { Configuracion } from '../src/config/index.js'
-import { RecuerdoFactory } from '../src/domain/recuerdo-factory.js'
-import { hashPassword, hashToken } from '../src/services/auth.js'
+import type { Repositorios } from './ports/repositorios.js'
+import type { Configuracion } from './config/index.js'
+import { RecuerdoFactory } from './domain/recuerdo-factory.js'
+import { hashPassword, hashToken } from './services/auth.js'
 
 export interface OpcionesSeed {
   email: string
@@ -31,6 +31,7 @@ export async function sembrarDemo(
   const nombre = opciones.nombre ?? 'María del Carmen Ruiz'
   const persona = await repos.personas.crear({
     nombre,
+    genero: 'femenino',
     fechaNacimiento: new Date('1951-03-12T00:00:00.000Z'),
     biografia:
       'Maestra de escuela primaria jubilada. Nació en un pueblo de la meseta y vive en la ciudad desde su matrimonio.'

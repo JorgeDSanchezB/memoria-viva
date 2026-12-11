@@ -9,6 +9,9 @@ import type { ServicioConsentimiento } from './consentimiento.js'
 import type { AlertaBienestar, Turno } from '../domain/types.js'
 import { DetectorAngustia } from '../domain/detector-angustia.js'
 import { construirPrompt, calcularBackoffMs, ejecutarConReintentos } from '../domain/ia.js'
+import { sanearRecuerdo } from '../domain/extraccion.js'
+import { textoDePregunta } from '../config/preguntas.js'
+import type { ServicioRecuerdos } from './recuerdos.js'
 import { ErrorIA } from '../domain/errors.js'
 
 export interface ResultadoProcesado {
@@ -32,7 +35,8 @@ export class ProcesadorTurnos {
     private readonly transcriptor: Transcriptor,
     private readonly almacen: AlmacenAudio,
     private readonly consentimiento: ServicioConsentimiento,
-    private readonly notificador: NotificadorAlertas
+    private readonly notificador: NotificadorAlertas,
+    private readonly recuerdos: ServicioRecuerdos
   ) {
     this.detector = new DetectorAngustia(config.alertas)
   }
@@ -97,8 +101,9 @@ export class ProcesadorTurnos {
       sesion.id,
       this.config.limites.ia.maxEntradasHistorial * 2
     )
+    // El turno actual va incluido: sin él la IA respondería sin haber leído lo
+    // que la persona acaba de contar.
     const entradas = historial
-      .filter((t) => t.id !== turno.id)
       .map((t) => ({
         rol: t.rol,
         texto: t.rol === 'usuaria' ? t.transcripcion ?? '' : t.texto ?? ''
@@ -109,7 +114,10 @@ export class ProcesadorTurnos {
     const totalTurnos = await this.repos.turnos.contarPorSesion(sesion.id)
     const turnosUsuaria = Math.floor(totalTurnos / 2)
     const indicePregunta = turnosUsuaria % this.config.preguntas.preguntas.length
-    const preguntaSugerida = this.config.preguntas.preguntas[indicePregunta].texto
+    const preguntaSugerida = textoDePregunta(
+      this.config.preguntas.preguntas[indicePregunta],
+      persona.genero ?? null
+    )
 
     let intentosIa = 0
     try {
@@ -118,8 +126,10 @@ export class ProcesadorTurnos {
           intentosIa += 1
           return this.entrevistador.entrevistar({
             nombrePersona: persona.nombre,
+            genero: persona.genero ?? null,
             etapaActual: this.config.preguntas.preguntas[indicePregunta].etapa,
             preguntaSugerida,
+            respuestaUsuaria: transcripcion,
             historial: entradas,
             senalesAngustia: deteccion.senales
           })
@@ -144,6 +154,17 @@ export class ProcesadorTurnos {
         procesadoEn: new Date()
       })
       await this.repos.sesiones.tocarActividad(sesion.id, new Date())
+
+      // Lo que acaba de contar se guarda como recuerdo en borrador: entra en el
+      // archivo familiar, pero no en el libro hasta que alguien lo valide.
+      await this.guardarRecuerdo(
+        persona.id,
+        sesion.id,
+        turno.id,
+        respuesta.recuerdo,
+        transcripcion,
+        this.config.preguntas.preguntas[indicePregunta].etapa
+      )
 
       if (respuesta.cierreSugerido || deteccion.detectada) {
         await this.repos.sesiones.sugerirCierre(sesion.id)
@@ -171,6 +192,47 @@ export class ProcesadorTurnos {
             ? error.message.slice(0, 60)
             : 'ia_error'
       return this.fallar(turno, intentosIa || 1, codigo)
+    }
+  }
+
+  /**
+   * Guarda el recuerdo sin romper el turno si algo falla: la conversación es lo
+   * que la persona está viviendo y no puede caerse por un recuerdo mal formado.
+   * Si el modelo no devuelve nada, el turno queda igualmente respondido.
+   */
+  private async guardarRecuerdo(
+    personaId: string,
+    sesionId: string,
+    turnoId: string,
+    crudo: unknown,
+    transcripcion: string,
+    etapa: string
+  ): Promise<void> {
+    const tipos = this.config.tipos.tipos.map((t) => t.id)
+    const extraido = sanearRecuerdo(crudo, tipos)
+    if (!extraido) return
+    try {
+      await this.recuerdos.crear(
+        personaId,
+        {
+          tipo: extraido.tipo,
+          atributos: {
+            titulo: extraido.titulo,
+            descripcion: extraido.descripcion,
+            etapa,
+            etiquetas: extraido.etiquetas
+          },
+          sesionId,
+          turnoId
+        },
+        { estadoInicial: 'borrador' }
+      )
+    } catch (error) {
+      console.error(
+        '[recuerdo] no se pudo guardar lo contado:',
+        error instanceof Error ? error.message : error,
+        `| texto: ${transcripcion.slice(0, 60)}`
+      )
     }
   }
 

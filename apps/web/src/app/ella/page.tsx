@@ -28,6 +28,10 @@ export default function PaginaElla() {
   const voz = usarVoz()
   const ultimaPregunta = useRef<string>('')
   const envioEnCurso = useRef(false)
+  // Un turno se envía una sola vez. El reconocimiento y la grabadora terminan
+  // en momentos distintos y ambos intentaban mandar lo mismo: la persona veía
+  // su respuesta duplicada y el segundo envío se quedaba sin transcribir.
+  const turnoEnviado = useRef(false)
   const grabadora = useRef<MediaRecorder | null>(null)
   const trozos = useRef<Blob[]>([])
   const topeDuracion = useRef<number | null>(null)
@@ -191,6 +195,8 @@ export default function PaginaElla() {
     ) => {
       if (!sesion || envioEnCurso.current) return
       if (!textoEnvio && !audio) return
+      if (turnoEnviado.current) return
+      turnoEnviado.current = true
       envioEnCurso.current = true
       setEnviando(true)
       setError(null)
@@ -216,6 +222,8 @@ export default function PaginaElla() {
         setEscribiendo(false)
         reconocimiento.reiniciarTexto()
       } catch (motivo) {
+        // Si no llegó a guardarse, el turno vuelve a estar disponible.
+        turnoEnviado.current = false
         setError(
           motivo instanceof ApiError
             ? motivo.message
@@ -238,6 +246,7 @@ export default function PaginaElla() {
   }, [reconocimiento.activo, reconocimiento.texto])
 
   const iniciarGrabacion = async (): Promise<void> => {
+    turnoEnviado.current = false
     if (!navigator.mediaDevices?.getUserMedia) return
     try {
       const flujo = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -472,7 +481,9 @@ export default function PaginaElla() {
                 className="space-y-2.5"
                 onSubmit={(evento) => {
                   evento.preventDefault()
-                  if (texto.trim()) void enviar(texto.trim(), null)
+                  if (!texto.trim()) return
+                  turnoEnviado.current = false
+                  void enviar(texto.trim(), null)
                 }}
               >
                 <label className="block text-[24px] font-semibold leading-tight text-tinta" htmlFor="respuesta">

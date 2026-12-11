@@ -1,5 +1,6 @@
 import type { EntrevistadorIA, PeticionEntrevista, RespuestaEntrevista } from '../../ports/entrevistador-ia.js'
 import { ErrorIA } from '../../domain/errors.js'
+import { extraerRecuerdoHeuristico } from '../../domain/extraccion.js'
 
 export type ModoFake = 'normal' | 'fallo' | 'lento' | 'invalido' | 'angustia'
 
@@ -43,12 +44,16 @@ export class FakeDeepSeekEntrevistador implements EntrevistadorIA {
       return {
         pregunta:
           'Gracias por contármelo. Podemos parar cuando tú quieras. ¿Quieres cerrar la conversación y descansar?',
-        cierreSugerido: true
+        cierreSugerido: true,
+        recuerdo: extraerRecuerdoHeuristico(peticion.respuestaUsuaria)
       }
     }
     return {
       pregunta: peticion.preguntaSugerida,
-      cierreSugerido: false
+      cierreSugerido: false,
+      // En modo demo no hay modelo que lea la respuesta: se guarda tal cual se
+      // contó, con un título sacado de su primera frase.
+      recuerdo: extraerRecuerdoHeuristico(peticion.respuestaUsuaria)
     }
   }
 }
@@ -60,7 +65,8 @@ export class SegundoProveedorEntrevistador implements EntrevistadorIA {
   async entrevistar(peticion: PeticionEntrevista): Promise<RespuestaEntrevista> {
     return {
       pregunta: `Segundo proveedor: ${peticion.preguntaSugerida}`,
-      cierreSugerido: false
+      cierreSugerido: false,
+      recuerdo: extraerRecuerdoHeuristico(peticion.respuestaUsuaria)
     }
   }
 }

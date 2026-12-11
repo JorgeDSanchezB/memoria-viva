@@ -18,6 +18,7 @@ import type {
   TokenDispositivo,
   Turno
 } from '../../ports/repositorios.js'
+import type { GeneroPersona } from '../../domain/types.js'
 import type {
   DatosAuditoria,
   DatosConsentimiento,
@@ -85,11 +86,23 @@ function whereCursor(cursor: string | null | undefined): FiltroCursor {
 const selectPersona = {
   id: true,
   nombre: true,
+  genero: true,
   fechaNacimiento: true,
   biografia: true,
   createdAt: true,
   updatedAt: true
 } satisfies Prisma.PersonaSelect
+
+type PersonaFila = Prisma.PersonaGetPayload<{ select: typeof selectPersona }>
+
+/** La columna es texto libre; el dominio solo admite dos valores o ninguno. */
+function generoDe(valor: string | null): GeneroPersona {
+  return valor === 'femenino' || valor === 'masculino' ? valor : null
+}
+
+function aPersona(fila: PersonaFila): Persona {
+  return { ...fila, genero: generoDe(fila.genero) }
+}
 
 const selectConsentimiento = {
   id: true,
@@ -201,18 +214,21 @@ class PersonasPrisma {
   constructor(private readonly db: PrismaClient) {}
 
   async crear(datos: DatosPersona): Promise<Persona> {
-    return this.db.persona.create({
+    const fila = await this.db.persona.create({
       data: {
         nombre: datos.nombre,
+        genero: datos.genero ?? null,
         fechaNacimiento: datos.fechaNacimiento ?? null,
         biografia: datos.biografia ?? null
       },
       select: selectPersona
     })
+    return aPersona(fila)
   }
 
   async obtenerPorId(id: string): Promise<Persona | null> {
-    return this.db.persona.findUnique({ where: { id }, select: selectPersona })
+    const fila = await this.db.persona.findUnique({ where: { id }, select: selectPersona })
+    return fila ? aPersona(fila) : null
   }
 
   async listar(filtro: FiltroPaginacion): Promise<Pagina<Persona>> {
@@ -222,15 +238,17 @@ class PersonasPrisma {
       take: filtro.limit + 1,
       select: selectPersona
     })
-    return aPagina(filas, filtro.limit)
+    const pagina = aPagina(filas, filtro.limit)
+    return { ...pagina, items: pagina.items.map(aPersona) }
   }
 
   async actualizar(id: string, datos: Partial<DatosPersona>): Promise<Persona | null> {
     try {
-      return await this.db.persona.update({
+      const fila = await this.db.persona.update({
         where: { id },
         data: {
           ...(datos.nombre !== undefined ? { nombre: datos.nombre } : {}),
+          ...(datos.genero !== undefined ? { genero: datos.genero } : {}),
           ...(datos.fechaNacimiento !== undefined
             ? { fechaNacimiento: datos.fechaNacimiento }
             : {}),
@@ -238,6 +256,7 @@ class PersonasPrisma {
         },
         select: selectPersona
       })
+      return aPersona(fila)
     } catch {
       return null
     }

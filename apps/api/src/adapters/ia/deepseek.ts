@@ -2,9 +2,18 @@ import { z } from 'zod'
 import type { EntrevistadorIA, PeticionEntrevista, RespuestaEntrevista } from '../../ports/entrevistador-ia.js'
 import { ErrorConfiguracion, ErrorIA } from '../../domain/errors.js'
 
+const recuerdoSchema = z.object({
+  titulo: z.string().min(3).max(200),
+  descripcion: z.string().min(10).max(4000),
+  tipo: z.string().max(40).optional().default('anecdota'),
+  etiquetas: z.array(z.string().max(40)).max(6).optional().default([])
+})
+
 const respuestaSchema = z.object({
   pregunta: z.string().min(5).max(500),
-  cierreSugerido: z.boolean().optional().default(false)
+  cierreSugerido: z.boolean().optional().default(false),
+  // El modelo puede no encontrar nada que guardar: entonces devuelve null.
+  recuerdo: recuerdoSchema.nullable().optional().default(null)
 })
 
 export interface OpcionesDeepSeek {
@@ -38,16 +47,25 @@ export class DeepSeekEntrevistador implements EntrevistadorIA {
     if (!this.opciones.apiKey) {
       throw new ErrorConfiguracion(`Falta la clave del proveedor de IA (${this.proveedor}).`)
     }
+    const trato = peticion.genero
+      ? `La persona es ${peticion.genero === 'masculino' ? 'un hombre' : 'una mujer'}: concuerda en ${peticion.genero === 'masculino' ? 'masculino' : 'femenino'} (nunca uses el otro género).`
+      : 'No consta el género de la persona: usa un trato neutro y evita adjetivos y participios con género.'
     const system = [
       'Eres una entrevistadora cálida y respetuosa de una persona mayor.',
       'Haces exactamente una pregunta breve, en castellano neutro, sin infantilizar.',
       'No das consejos médicos ni diagnósticos.',
-      'Respondes solo con JSON: {"pregunta": string, "cierreSugerido": boolean}.'
+      trato,
+      'Además de la pregunta, separas lo que la persona acaba de contar en un recuerdo:',
+      'un título corto y concreto (máximo 68 caracteres), el relato completo con sus palabras,',
+      'y un tipo entre anecdota, persona, objeto o carta.',
+      'No inventes nada: si no hay relato aprovechable, devuelve "recuerdo": null.',
+      'Respondes solo con JSON: {"pregunta": string, "cierreSugerido": boolean, "recuerdo": {"titulo": string, "descripcion": string, "tipo": string, "etiquetas": string[]} | null}.'
     ].join(' ')
     const user = [
       `Persona: ${peticion.nombrePersona}.`,
       `Etapa: ${peticion.etapaActual}.`,
       `Pregunta sugerida: ${peticion.preguntaSugerida}`,
+      `Lo que acaba de contar: ${peticion.respuestaUsuaria || '(sin respuesta)'}`,
       peticion.senalesAngustia.length > 0
         ? `Señales de angustia: ${peticion.senalesAngustia.join(', ')}.`
         : 'Sin señales de angustia.',
@@ -152,5 +170,17 @@ export function parsearRespuesta(contenido: string): RespuestaEntrevista {
       resultado.error.flatten()
     )
   }
-  return resultado.data
+  const datos = resultado.data
+  return {
+    pregunta: datos.pregunta,
+    cierreSugerido: datos.cierreSugerido,
+    recuerdo: datos.recuerdo
+      ? {
+          tipo: datos.recuerdo.tipo ?? 'anecdota',
+          titulo: datos.recuerdo.titulo,
+          descripcion: datos.recuerdo.descripcion,
+          etiquetas: datos.recuerdo.etiquetas ?? []
+        }
+      : null
+  }
 }

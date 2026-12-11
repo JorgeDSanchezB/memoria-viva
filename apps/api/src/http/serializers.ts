@@ -20,6 +20,7 @@ export function personaDTO(persona: Persona) {
   return {
     id: persona.id,
     nombre: persona.nombre,
+    genero: persona.genero ?? null,
     fechaNacimiento: aISO(persona.fechaNacimiento),
     createdAt: persona.createdAt.toISOString()
   }

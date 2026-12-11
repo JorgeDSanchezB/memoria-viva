@@ -44,8 +44,11 @@ export const revocarSchema = z.object({
   motivo: z.string().max(500).optional()
 })
 
+export const generoSchema = z.enum(['femenino', 'masculino'])
+
 export const personaCrearSchema = z.object({
   nombre: z.string().trim().min(2).max(120),
+  genero: generoSchema.nullable().optional(),
   fechaNacimiento: z.string().datetime().optional(),
   biografia: z.string().max(2000).optional()
 })

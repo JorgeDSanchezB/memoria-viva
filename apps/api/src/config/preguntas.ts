@@ -9,7 +9,13 @@ const etapaSchema = z.object({
 const preguntaSchema = z.object({
   id: z.string().regex(/^[a-z]+-\d{2}$/),
   etapa: z.string(),
-  texto: z.string().min(10).max(300)
+  texto: z.string().min(10).max(300),
+  /**
+   * Variante para una persona que se identifica como hombre. Solo hace falta
+   * cuando el castellano obliga a concordar («eras niña» / «eras niño»). Si no
+   * está, se usa `texto`, que debe poder leerse en neutro.
+   */
+  textoMasculino: z.string().min(10).max(300).optional()
 })
 
 export const bancoPreguntasSchema = z
@@ -44,3 +50,16 @@ export const bancoPreguntasSchema = z
 export type BancoPreguntas = z.infer<typeof bancoPreguntasSchema>
 export type EtapaVida = z.infer<typeof etapaSchema>
 export type PlantillaPregunta = z.infer<typeof preguntaSchema>
+
+
+/**
+ * Devuelve la pregunta escrita para el género de la persona. `null` o
+ * `femenino` usan el texto base; `masculino` usa la variante si existe.
+ */
+export function textoDePregunta(
+  pregunta: { texto: string; textoMasculino?: string },
+  genero: 'femenino' | 'masculino' | null
+): string {
+  if (genero === 'masculino' && pregunta.textoMasculino) return pregunta.textoMasculino
+  return pregunta.texto
+}

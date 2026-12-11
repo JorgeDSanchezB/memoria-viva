@@ -47,6 +47,7 @@ class PersonasMemoria {
     const persona: Persona = {
       id: randomUUID(),
       nombre: datos.nombre,
+      genero: datos.genero ?? null,
       fechaNacimiento: datos.fechaNacimiento ?? null,
       biografia: datos.biografia ?? null,
       createdAt: ahora,
@@ -70,6 +71,7 @@ class PersonasMemoria {
     const actualizado: Persona = {
       ...actual,
       ...('nombre' in datos ? { nombre: datos.nombre as string } : {}),
+      ...('genero' in datos ? { genero: datos.genero ?? null } : {}),
       ...('fechaNacimiento' in datos ? { fechaNacimiento: datos.fechaNacimiento ?? null } : {}),
       ...('biografia' in datos ? { biografia: datos.biografia ?? null } : {}),
       updatedAt: new Date()

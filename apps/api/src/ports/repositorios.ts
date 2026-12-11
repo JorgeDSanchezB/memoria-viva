@@ -5,6 +5,7 @@ import type {
   EstadoRecuerdo,
   Familiar,
   FiltroPaginacion,
+  GeneroPersona,
   Libro,
   Pagina,
   Persona,
@@ -42,6 +43,7 @@ export interface FiltroRecuerdos extends FiltroPaginacion {
 
 export interface DatosPersona {
   nombre: string
+  genero?: GeneroPersona
   fechaNacimiento?: Date | null
   biografia?: string | null
 }
