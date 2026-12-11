@@ -20,6 +20,25 @@ export interface EntradaTurno {
   texto?: string | null
 }
 
+export interface OpcionesSesion {
+  /**
+   * Al abrir una conversación se guarda la primera pregunta. Al rotar una
+   * sesión caducada no se repite: la persona ya está hablando y una pregunta
+   * de apertura en medio del relato solo confunde.
+   */
+  conPreguntaInicial?: boolean
+}
+
+export interface TurnoRegistrado {
+  turno: Turno
+  /**
+   * Sesión en la que quedó el turno. Puede no ser la que envió el cliente:
+   * si la suya había caducado, el turno se guarda en una nueva y el cliente
+   * debe continuar en esa.
+   */
+  sesion: SesionEntrevista
+}
+
 export class ServicioSesiones {
   constructor(
     private readonly repos: Repositorios,
@@ -31,13 +50,15 @@ export class ServicioSesiones {
 
   async crear(
     personaId: string,
-    tokenDispositivoId: string | null
+    tokenDispositivoId: string | null,
+    opciones: OpcionesSesion = {}
   ): Promise<SesionEntrevista> {
     await this.consentimiento.exigirActivo(personaId)
     const activa = await this.repos.sesiones.obtenerActivaPorPersona(personaId)
     if (activa) return activa
     const sesion = await this.repos.sesiones.crear({ personaId, tokenDispositivoId })
-    const primera = this.config.preguntas.preguntas[0]
+    const primera =
+      opciones.conPreguntaInicial === false ? undefined : this.config.preguntas.preguntas[0]
     if (primera) {
       await this.repos.turnos.crear({
         sesionId: sesion.id,
@@ -69,39 +90,16 @@ export class ServicioSesiones {
     personaId: string,
     sesionId: string,
     entrada: EntradaTurno
-  ): Promise<Turno> {
+  ): Promise<TurnoRegistrado> {
     const sesion = await this.exigirSesion(personaId, sesionId)
     if (sesion.estado === 'cerrada') {
       throw new ErrorConflicto('La sesión está cerrada. Puedes abrir una nueva.', 'sesion_cerrada')
     }
     await this.consentimiento.exigirActivo(personaId)
 
-    const duracionSesion = Date.now() - sesion.iniciadaEn.getTime()
-    if (duracionSesion > this.config.limites.sesion.maxDuracionMs) {
-      await this.repos.sesiones.cerrar(sesionId, new Date(), sesion.cierreSugerido)
-      throw new ErrorConflicto(
-        'La conversación de hoy ya ha sido muy larga. Descansa; mañana seguimos donde lo dejamos.',
-        'sesion_expirada'
-      )
-    }
-    const inactividad = Date.now() - sesion.ultimaActividadEn.getTime()
-    if (inactividad > this.config.limites.sesion.inactividadCierreMs) {
-      await this.repos.sesiones.cerrar(sesionId, new Date(), sesion.cierreSugerido)
-      throw new ErrorConflicto(
-        'Ha pasado mucho tiempo desde la última respuesta. Empezamos una conversación nueva.',
-        'sesion_inactiva'
-      )
-    }
-
-    const turnos = await this.repos.turnos.contarPorSesion(sesionId)
-    if (turnos >= this.config.limites.sesion.maxTurnos) {
-      throw new ErrorConflicto(
-        `Se alcanzó el máximo de ${this.config.limites.sesion.maxTurnos} turnos por sesión.`,
-        'limite_turnos'
-      )
-    }
     // Tope diario por persona: apagado por defecto (0). Es la red de seguridad
-    // si algún día una persona o un dispositivo abusa de la conversación.
+    // si algún día una persona o un dispositivo abusa de la conversación, y es
+    // el único límite que sí puede decir "mañana seguimos".
     const topeDiario = this.config.limites.sesion.maxTurnosPorDia
     if (topeDiario > 0) {
       const inicioDelDia = new Date()
@@ -125,6 +123,8 @@ export class ServicioSesiones {
       throw new ErrorValidacion('El audio supera la duración máxima permitida.')
     }
 
+    // Primero se valida lo que llega; solo después se toca la sesión. Si algo
+    // del audio está mal, no tiene sentido cerrar nada.
     let audioRef: string | null = null
     let audioSha256: string | null = null
     const bytes = this.bytesDeAudio(entrada)
@@ -141,18 +141,26 @@ export class ServicioSesiones {
       if (bytes.length === 0 || bytes.length > this.config.limites.audio.maxBytes) {
         throw new ErrorValidacion('El audio está vacío o supera el tamaño máximo.')
       }
+    }
+
+    const texto = entrada.texto?.trim() || null
+    if (!texto && !bytes) {
+      throw new ErrorValidacion('Debes hablar o escribir algo para guardar el turno.')
+    }
+
+    // Caducar no puede dejar a la persona sin contar. Si su sesión se pasó de
+    // duración, de inactividad o de turnos, se cierra y el relato continúa en
+    // una nueva: el turno no se pierde y nadie ve un "vuelve mañana" falso.
+    const vigente = await this.sesionParaTurno(sesion)
+
+    if (bytes) {
       const guardado = await this.almacen.guardar(bytes, entrada.mime ?? 'audio/webm')
       audioRef = guardado.ref
       audioSha256 = guardado.sha256
     }
 
-    const texto = entrada.texto?.trim() || null
-    if (!texto && !audioRef) {
-      throw new ErrorValidacion('Debes hablar o escribir algo para guardar el turno.')
-    }
-
     const turno = await this.repos.turnos.crear({
-      sesionId,
+      sesionId: vigente.id,
       rol: 'usuaria',
       estado: 'recibido',
       audioRef,
@@ -160,9 +168,27 @@ export class ServicioSesiones {
       transcripcion: texto,
       texto: null
     })
-    await this.repos.sesiones.tocarActividad(sesionId, new Date())
-    await this.cola.encolarProcesarTurno({ turnoId: turno.id, sesionId, intento: 1 })
-    return turno
+    await this.repos.sesiones.tocarActividad(vigente.id, new Date())
+    await this.cola.encolarProcesarTurno({ turnoId: turno.id, sesionId: vigente.id, intento: 1 })
+    return { turno, sesion: vigente }
+  }
+
+  /**
+   * Devuelve la sesión en la que debe entrar el turno. Si la recibida ya no
+   * sirve, la cierra y abre otra sin pregunta de apertura.
+   */
+  private async sesionParaTurno(sesion: SesionEntrevista): Promise<SesionEntrevista> {
+    const ahora = Date.now()
+    const limites = this.config.limites.sesion
+    const pasadaDeTiempo = ahora - sesion.iniciadaEn.getTime() > limites.maxDuracionMs
+    const abandonada = ahora - sesion.ultimaActividadEn.getTime() > limites.inactividadCierreMs
+    const llena = (await this.repos.turnos.contarPorSesion(sesion.id)) >= limites.maxTurnos
+    if (!pasadaDeTiempo && !abandonada && !llena) return sesion
+
+    await this.repos.sesiones.cerrar(sesion.id, new Date(), sesion.cierreSugerido)
+    return this.crear(sesion.personaId, sesion.tokenDispositivoId, {
+      conPreguntaInicial: false
+    })
   }
 
   /** Devuelve los bytes del audio venga por multipart o por base64 heredado. */

@@ -162,7 +162,7 @@ describe('audio por multipart: el tamaño real manda', () => {
 })
 
 describe('límites de sesión aplicados en el servidor', () => {
-  it('cierra la sesión y avisa cuando se supera la duración máxima', async () => {
+  it('al superar la duración máxima cierra la sesión y sigue en una nueva', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'mv-sesion-'))
     cpSync(CONFIG_DIR, dir, { recursive: true })
     const ruta = join(dir, 'limits.yaml')
@@ -186,15 +186,17 @@ describe('límites de sesión aplicados en el servidor', () => {
         headers: { authorization: `Bearer ${env.DEVICE_DEMO_TOKEN}` },
         payload: { texto: 'Una respuesta cualquiera' }
       })
-      expect(respuesta.statusCode).toBe(409)
-      expect(respuesta.json().code).toBe('sesion_expirada')
+      // Caducar no bloquea a la persona: el turno entra en una sesión nueva.
+      expect(respuesta.statusCode).toBe(202)
+      expect(respuesta.json().sesion.id).not.toBe(sesionId)
+      expect(respuesta.json().turno.sesionId).toBe(respuesta.json().sesion.id)
 
       const despues = await app.inject({
         method: 'GET',
         url: '/api/v1/ella/sesion',
         headers: { authorization: `Bearer ${env.DEVICE_DEMO_TOKEN}` }
       })
-      expect(despues.json().sesion).toBeNull()
+      expect(despues.json().sesion.id).toBe(respuesta.json().sesion.id)
     } finally {
       await cerrarApp(app, contenedor)
     }

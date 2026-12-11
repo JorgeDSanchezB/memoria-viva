@@ -157,8 +157,13 @@ export async function rutasElla(app: FastifyInstance, c: Contenedor): Promise<vo
       const datos = request.isMultipart()
         ? await leerTurnoMultipart(request, c)
         : turnoEntradaSchema.parse(request.body)
-      const turno = await c.sesiones.registrarTurno(dispositivo.personaId, id, datos)
-      return reply.code(202).send({ turno: turnoDTO(turno) })
+      const registrado = await c.sesiones.registrarTurno(dispositivo.personaId, id, datos)
+      // La sesión viaja de vuelta porque puede no ser la misma que envió el
+      // cliente: si la suya había caducado, el turno entró en una nueva.
+      return reply.code(202).send({
+        turno: turnoDTO(registrado.turno),
+        sesion: sesionDTO(registrado.sesion)
+      })
     }
   )
 

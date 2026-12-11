@@ -11,6 +11,36 @@ import { Icono } from '../../components/atoms/Icono'
 import { Sello } from '../../components/atoms/Tarjeta'
 import { usarReconocimiento, usarVoz } from '../../lib/voz'
 
+/**
+ * No todos los navegadores graban lo mismo: Safari produce mp4 y Chrome webm.
+ * Se elige el primer formato que el navegador acepta, y el archivo se envía
+ * con su tipo real para que el servidor no lo rechace por el MIME.
+ */
+const FORMATOS_GRABACION = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
+
+function formatoDeGrabacion(): string | null {
+  if (typeof MediaRecorder === 'undefined') return null
+  const soporta = (tipo: string): boolean =>
+    typeof MediaRecorder.isTypeSupported === 'function'
+      ? MediaRecorder.isTypeSupported(tipo)
+      : false
+  return FORMATOS_GRABACION.find(soporta) ?? null
+}
+
+/** El MIME del contenedor, sin parámetros: el servidor compara la lista exacta. */
+function tipoLimpio(tipoCrudo: string): string {
+  const tipo = (tipoCrudo || 'audio/webm').split(';')[0]!.trim().toLowerCase()
+  return tipo.startsWith('audio/') ? tipo : 'audio/webm'
+}
+
+function nombreDeAudio(blob: Blob): string {
+  const tipo = tipoLimpio(blob.type)
+  if (tipo === 'audio/mp4') return 'turno.m4a'
+  if (tipo === 'audio/ogg') return 'turno.ogg'
+  if (tipo === 'audio/wav') return 'turno.wav'
+  return 'turno.webm'
+}
+
 export default function PaginaElla() {
   const [config, setConfig] = useState<ConfiguracionPublicaDTO | null>(null)
   const [sesion, setSesion] = useState<SesionDTO | null>(null)
@@ -32,6 +62,12 @@ export default function PaginaElla() {
   // en momentos distintos y ambos intentaban mandar lo mismo: la persona veía
   // su respuesta duplicada y el segundo envío se quedaba sin transcribir.
   const turnoEnviado = useRef(false)
+  // Lo último que se intentó enviar. Si falla, "Reintentar" vuelve a mandarlo
+  // en vez de recargar la página y perder lo que la persona acababa de contar.
+  const ultimoEnvio = useRef<{
+    texto: string | null
+    audio: { blob: Blob; duracionMs: number } | null
+  } | null>(null)
   const grabadora = useRef<MediaRecorder | null>(null)
   const trozos = useRef<Blob[]>([])
   const topeDuracion = useRef<number | null>(null)
@@ -198,6 +234,7 @@ export default function PaginaElla() {
       if (turnoEnviado.current) return
       turnoEnviado.current = true
       envioEnCurso.current = true
+      ultimoEnvio.current = { texto: textoEnvio, audio }
       setEnviando(true)
       setError(null)
       setAudioError(null)
@@ -208,16 +245,25 @@ export default function PaginaElla() {
         const formulario = new FormData()
         if (textoEnvio) formulario.set('texto', textoEnvio)
         if (audio) {
-          formulario.set('audio', audio.blob, 'turno.webm')
+          formulario.set('audio', audio.blob, nombreDeAudio(audio.blob))
           formulario.set('duracionMs', String(Math.round(audio.duracionMs)))
         }
-        const respuesta = await api<{ turno: TurnoDTO }>(
+        const respuesta = await api<{ turno: TurnoDTO; sesion: SesionDTO }>(
           `/api/v1/ella/sesiones/${sesion.id}/turnos`,
           { metodo: 'POST', formulario }
         )
-        setTurnos((previos) =>
-          [...previos, respuesta.turno].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-        )
+        if (respuesta.sesion && respuesta.sesion.id !== sesion.id) {
+          // La conversación anterior caducó. El turno ya está guardado en una
+          // nueva: se adopta en silencio, sin pedirle nada a la persona.
+          setSesion(respuesta.sesion)
+          setCerrada(false)
+          setTurnos([respuesta.turno])
+        } else {
+          setTurnos((previos) =>
+            [...previos, respuesta.turno].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+          )
+        }
+        ultimoEnvio.current = null
         setTexto('')
         setEscribiendo(false)
         reconocimiento.reiniciarTexto()
@@ -237,6 +283,16 @@ export default function PaginaElla() {
     [sesion, reconocimiento]
   )
 
+  const reintentar = useCallback((): void => {
+    const intento = ultimoEnvio.current
+    if (!sesion || !intento) {
+      void cargar()
+      return
+    }
+    turnoEnviado.current = false
+    void enviar(intento.texto, intento.audio)
+  }, [cargar, enviar, sesion])
+
   useEffect(() => {
     if (!reconocimiento.activo && reconocimiento.texto && !envioEnCurso.current) {
       const termino = grabadora.current?.state === 'inactive' || !grabadora.current
@@ -247,12 +303,20 @@ export default function PaginaElla() {
 
   const iniciarGrabacion = async (): Promise<void> => {
     turnoEnviado.current = false
-    if (!navigator.mediaDevices?.getUserMedia) return
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setAudioError(
+        'Este navegador no permite usar el micrófono. Puedes escribir tu respuesta.'
+      )
+      return
+    }
     try {
       const flujo = await navigator.mediaDevices.getUserMedia({ audio: true })
       // 32 kbps es suficiente para voz y mantiene el audio muy por debajo del
       // límite de tamaño aunque la persona hable varios minutos.
-      const recorder = new MediaRecorder(flujo, { audioBitsPerSecond: 32000 })
+      const formato = formatoDeGrabacion()
+      const recorder = formato
+        ? new MediaRecorder(flujo, { audioBitsPerSecond: 32000, mimeType: formato })
+        : new MediaRecorder(flujo, { audioBitsPerSecond: 32000 })
       trozos.current = []
       const inicio = Date.now()
       recorder.ondataavailable = (evento) => {
@@ -265,7 +329,9 @@ export default function PaginaElla() {
         }
         flujo.getTracks().forEach((track) => track.stop())
         const duracionMs = Date.now() - inicio
-        const blob = new Blob(trozos.current, { type: 'audio/webm' })
+        // El tipo se toma del grabador: forzar webm cuando el navegador grabó
+        // mp4 hacía que el servidor recibiera un archivo que no era lo que decía.
+        const blob = new Blob(trozos.current, { type: tipoLimpio(recorder.mimeType) })
         if (blob.size === 0) return
         if (blob.size > maxBytesAudio) {
           setAudioError(
@@ -397,10 +463,11 @@ export default function PaginaElla() {
             <p className="text-[24px] font-semibold leading-snug text-error">{error}</p>
             <button
               type="button"
-              onClick={() => void cargar()}
+              onClick={reintentar}
+              disabled={enviando}
               className="boton boton--secundario mt-3 min-h-[64px] border-error/50 px-5 text-[24px] text-error"
             >
-              Reintentar
+              {enviando ? 'Enviando…' : 'Reintentar'}
             </button>
           </div>
         ) : null}
@@ -498,7 +565,7 @@ export default function PaginaElla() {
                 <button
                   type="submit"
                   data-accion-primaria
-                  disabled={enviando || !texto.trim()}
+                  disabled={enviando || !texto.trim() || !sesion}
                   className="boton boton--primario w-full px-6"
                 >
                   <Icono nombre="flecha" tamano={26} />
@@ -518,7 +585,7 @@ export default function PaginaElla() {
                 type="button"
                 data-accion-primaria
                 onClick={alternarHablar}
-                disabled={enviando || pendiente || confirmandoCierre || Boolean(error)}
+                disabled={enviando || pendiente || confirmandoCierre || !sesion}
                 aria-pressed={escuchando}
                 className={`boton relative w-full overflow-hidden px-6 ${
                   escuchando ? 'boton--grabando' : 'boton--primario'

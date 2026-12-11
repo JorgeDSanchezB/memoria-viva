@@ -12,6 +12,25 @@ async function abrirElla(page: Page, ancho: number, alto: number): Promise<void>
   await page.setViewportSize({ width: ancho, height: alto })
   await page.goto(`/ella?t=${TOKEN}`)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20000 })
+  await asentar(page)
+}
+
+/**
+ * La pantalla entra con una coreografía de opacidad. Medir el contraste a
+ * mitad de la animación da un color mezclado con el fondo (2:1 en vez de 12:1)
+ * y la prueba falla según cómo de cargada esté la máquina. Se termina la
+ * animación antes de medir; las infinitas no se pueden terminar y se ignoran.
+ */
+async function asentar(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (const animacion of document.getAnimations()) {
+      try {
+        animacion.finish()
+      } catch {
+        // Animaciones infinitas (brillo, ondas): se quedan como están.
+      }
+    }
+  })
 }
 
 async function contraste(page: Page, selector: string): Promise<number> {
