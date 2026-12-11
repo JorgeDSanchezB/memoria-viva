@@ -142,16 +142,17 @@ docs/amenazas.md          modelo de amenazas
 | 8. Deuda y seguridad | Completada | purga de audio, dependencias, E2E de Ajustes/Libro, axe, service worker y blindaje anti-abuso. Queda por verificar el despliegue real (ver traspaso) |
 | 9. Sistema de diseño | Completada | revisión adversarial en 390x844 y 1280x800, tokens y escala tipográfica, `/ella` sin desbordes, panel/libro/ajustes con orilla común y columna de margen |
 | 10. Conversación → archivo | Completada | cada turno respondido deja un recuerdo en borrador; voz sin transcripción ya no rompe el turno; concordancia de género en las preguntas; envío duplicado corregido |
+| 11. Caducidad sin puertas cerradas | Completada | una sesión caducada rota a una nueva en vez de rechazar el turno; el cliente adopta la sesión devuelta; Reintentar reenvía; Hablar no se bloquea por un error; formato de audio real por navegador |
 
 ## Estado de verificación
 
-Última verificación completa: tras la fase 10. Build, 106 pruebas de API y 30
+Última verificación completa: tras la fase 11. Build, 108 pruebas de API y 30
 ejecuciones E2E (1 omitida, el spec de capturas) ejecutadas de verdad.
 
 - `npm run build`: shared, API y web compilan (Next 16.5.1 con Turbopack).
-- `npm test`: 106 pruebas en 26 archivos, todas pasan. Las 7 nuevas de
-  `conversacion-a-recuerdo.test.ts` cubren el hueco que dejaba la conversación
-  sin archivo.
+- `npm test`: 108 pruebas en 27 archivos, todas pasan. `conversacion-a-recuerdo.test.ts`
+  cubre el hueco que dejaba la conversación sin archivo y `sesion-caducada.test.ts`
+  fija que caducar rota la sesión en vez de rechazar el turno.
 - `npm run test:e2e`: 30 ejecuciones pasan y 1 se omite (el spec de capturas). Incluye axe, seguridad, service worker y los tres tamaños de `/ella`.
 - `npm run config:validate`: configuración y entorno válidos.
 - `npm audit`: 6 avisos, todos en `vitest`/`vite` (herramientas de prueba, no se despliegan).

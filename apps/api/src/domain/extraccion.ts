@@ -4,8 +4,13 @@ import type { RecuerdoExtraido } from '../ports/entrevistador-ia.js'
 const SIN_CONTENIDO =
   /^(hola|buenas|buenos d[ií]as|buenas tardes|buenas noches|no|nada|ninguno|ninguna|no s[eé]|no lo s[eé]|no me acuerdo|no recuerdo|ni idea|pues nada|ya|vale|ok)[\s.!?,]*$/i
 
-/** Por debajo de esto no hay relato: es una palabra suelta o un monosílabo. */
-const MIN_CARACTERES = 24
+/**
+ * Por debajo de esto no hay relato: es un monosílabo. Antes el umbral estaba en
+ * 24 caracteres y respuestas cortas pero con contenido ("mi mamá", "en Cuenca")
+ * se perdían sin dejar rastro, que es justo lo que hace pensar que no se guarda
+ * nada. Lo que la persona dice queda; si es poco, se puede editar o descartar.
+ */
+const MIN_CARACTERES = 3
 
 /** Un título más largo que esto deja de leerse de un vistazo en el panel. */
 const MAX_TITULO = 68

@@ -111,6 +111,43 @@ describe('extracción de recuerdos', () => {
     expect(extraerRecuerdoHeuristico('   ')).toBeNull()
   })
 
+  it('una respuesta corta con contenido deja recuerdo: no se descarta en silencio', () => {
+    // En la prueba como cliente, "mi mamá" se guardó como turno pero no dejó
+    // recuerdo, y desde fuera eso se ve igual que "no se guarda nada".
+    const recuerdo = extraerRecuerdoHeuristico('mi mamá')
+    expect(recuerdo).not.toBeNull()
+    expect(recuerdo?.titulo).toBe('Mi mamá')
+    expect(recuerdo?.descripcion).toBe('mi mamá')
+  })
+
+  it('un turno corto termina en el archivo familiar', async () => {
+    const { app, contenedor, env } = await crearAppDePrueba({ recuerdos: 0 })
+    try {
+      const sesionId = await sesionActiva(app, env.DEVICE_DEMO_TOKEN)
+      const turno = await app.inject({
+        method: 'POST',
+        url: `/api/v1/ella/sesiones/${sesionId}/turnos`,
+        headers: { authorization: `Bearer ${env.DEVICE_DEMO_TOKEN}` },
+        payload: { texto: 'mi mamá' }
+      })
+      expect(turno.statusCode).toBe(202)
+      await drenarCola(contenedor)
+
+      const personaId = await personaIdDePrueba(contenedor)
+      const jwt = await loginAdmin(app, env)
+      const lista = await app.inject({
+        method: 'GET',
+        url: `/api/v1/admin/personas/${personaId}/recuerdos?limit=10`,
+        headers: { authorization: `Bearer ${jwt}` }
+      })
+      const items = lista.json().items as Array<Record<string, unknown>>
+      expect(items).toHaveLength(1)
+      expect(items[0].titulo).toBe('Mi mamá')
+    } finally {
+      await cerrarApp(app, contenedor)
+    }
+  })
+
   it('recorta el título en palabra, sin cortar a mitad', () => {
     const texto =
       'Aquel verano de mil novecientos sesenta y dos fuimos todos los hermanos a la casa del tío Ramón en la sierra.'

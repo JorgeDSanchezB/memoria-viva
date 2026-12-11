@@ -41,6 +41,28 @@ function nombreDeAudio(blob: Blob): string {
   return 'turno.webm'
 }
 
+/**
+ * Un "no se pudo acceder al micrófono" a secas deja a la persona sin salida.
+ * Cada fallo del navegador tiene una causa distinta y una solución distinta.
+ */
+function mensajeDeMicro(motivo: unknown): string {
+  const nombre = (motivo as { name?: string } | null)?.name ?? ''
+  if (nombre === 'NotAllowedError' || nombre === 'SecurityError') {
+    return 'El navegador tiene el micrófono bloqueado para esta página. Pulsa el candado de la barra de direcciones, permite el micrófono y vuelve a intentarlo. Mientras tanto puedes escribir.'
+  }
+  if (nombre === 'NotFoundError' || nombre === 'OverconstrainedError') {
+    return 'No encuentro ningún micrófono conectado. Puedes escribir tu respuesta.'
+  }
+  if (nombre === 'NotSupportedError') {
+    // Pasa en visores incrustados y navegadores sin soporte de captura.
+    return 'Este navegador no puede usar el micrófono. Abre el enlace en Chrome o Safari, o escribe tu respuesta.'
+  }
+  if (nombre === 'NotReadableError' || nombre === 'AbortError') {
+    return 'Otro programa está usando el micrófono. Ciérralo y vuelve a intentarlo, o escribe tu respuesta.'
+  }
+  return 'No se pudo acceder al micrófono. Puedes escribir tu respuesta.'
+}
+
 export default function PaginaElla() {
   const [config, setConfig] = useState<ConfiguracionPublicaDTO | null>(null)
   const [sesion, setSesion] = useState<SesionDTO | null>(null)
@@ -53,6 +75,12 @@ export default function PaginaElla() {
   const [cerrada, setCerrada] = useState(false)
   const [confirmandoCierre, setConfirmandoCierre] = useState(false)
   const [audioError, setAudioError] = useState<string | null>(null)
+  /**
+   * El navegador recuerda los permisos: si alguien bloqueó el micrófono una vez,
+   * no vuelve a preguntar y el botón "Hablar" falla para siempre. Se consulta el
+   * estado para poder decírselo antes de que choque con el error.
+   */
+  const [microDenegado, setMicroDenegado] = useState(false)
 
   const reconocimiento = usarReconocimiento()
   const voz = usarVoz()
@@ -85,6 +113,24 @@ export default function PaginaElla() {
       if (guardado !== null) setVozActiva(guardado !== 'no')
     } catch {
       // Almacenamiento bloqueado: se queda con el valor por defecto.
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.permissions?.query) return
+    let vivo = true
+    navigator.permissions
+      .query({ name: 'microphone' as PermissionName })
+      .then((estado) => {
+        if (!vivo) return
+        setMicroDenegado(estado.state === 'denied')
+        estado.onchange = () => setMicroDenegado(estado.state === 'denied')
+      })
+      .catch(() => {
+        // Navegadores que no exponen el estado del permiso: no se avisa.
+      })
+    return () => {
+      vivo = false
     }
   }, [])
 
@@ -301,16 +347,24 @@ export default function PaginaElla() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reconocimiento.activo, reconocimiento.texto])
 
-  const iniciarGrabacion = async (): Promise<void> => {
+  const iniciarGrabacion = async (): Promise<boolean> => {
     turnoEnviado.current = false
     if (!navigator.mediaDevices?.getUserMedia) {
       setAudioError(
-        'Este navegador no permite usar el micrófono. Puedes escribir tu respuesta.'
+        'Este navegador no deja usar el micrófono desde esta dirección. Abre la conversación en https o en localhost, o escribe tu respuesta.'
       )
-      return
+      return false
+    }
+    let flujo: MediaStream
+    try {
+      flujo = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } catch (motivo) {
+      // Deja rastro para poder diagnosticar sin adivinar.
+      console.warn('[micro] no se pudo abrir:', (motivo as { name?: string })?.name ?? motivo)
+      setAudioError(mensajeDeMicro(motivo))
+      return false
     }
     try {
-      const flujo = await navigator.mediaDevices.getUserMedia({ audio: true })
       // 32 kbps es suficiente para voz y mantiene el audio muy por debajo del
       // límite de tamaño aunque la persona hable varios minutos.
       const formato = formatoDeGrabacion()
@@ -357,12 +411,15 @@ export default function PaginaElla() {
           setAvisoAudio('Hemos parado la grabación para no perder lo que has contado.')
         }
       }, maxDuracionTurnoMs)
+      return true
     } catch {
-      setAudioError('No se pudo acceder al micrófono. Puedes escribir tu respuesta.')
+      flujo.getTracks().forEach((track) => track.stop())
+      setAudioError('El navegador no puede grabar audio. Puedes escribir tu respuesta.')
+      return false
     }
   }
 
-  const alternarHablar = (): void => {
+  const alternarHablar = async (): Promise<void> => {
     if (reconocimiento.activo || grabando) {
       reconocimiento.parar()
       if (grabadora.current?.state === 'recording') grabadora.current.stop()
@@ -370,7 +427,13 @@ export default function PaginaElla() {
       return
     }
     setAvisoAudio(null)
-    void iniciarGrabacion()
+    setAudioError(null)
+    const microAbierto = await iniciarGrabacion()
+    if (!microAbierto) {
+      // Sin micrófono no se finge escuchar: se pasa a escribir, que sí funciona.
+      setEscribiendo(true)
+      return
+    }
     reconocimiento.iniciar()
   }
 
@@ -540,6 +603,15 @@ export default function PaginaElla() {
 
       <footer className="pie-seguro relative z-10 mt-auto border-t border-linea/80 bg-papelAlto/85 backdrop-blur-sm">
         <div className="mx-auto w-full max-w-[680px] px-4 pt-4">
+          {microDenegado && !cerrada ? (
+            <p
+              role="status"
+              className="mb-3 rounded-xl border border-[#E7C4C0] border-l-[3px] border-l-error bg-[#F9EAE8] p-3 text-left text-[24px] leading-snug text-error"
+            >
+              El micrófono está bloqueado en este navegador. Pulsa el candado de la barra de
+              direcciones y permítelo. Si no, puedes escribir tu respuesta.
+            </p>
+          ) : null}
           {!cerrada ? (
             escribiendo && !confirmandoCierre ? (
               /* Escribir no añade un panel debajo de los mandos: los sustituye.
@@ -584,7 +656,7 @@ export default function PaginaElla() {
               <button
                 type="button"
                 data-accion-primaria
-                onClick={alternarHablar}
+                onClick={() => void alternarHablar()}
                 disabled={enviando || pendiente || confirmandoCierre || !sesion}
                 aria-pressed={escuchando}
                 className={`boton relative w-full overflow-hidden px-6 ${

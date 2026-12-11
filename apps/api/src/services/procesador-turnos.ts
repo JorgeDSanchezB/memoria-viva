@@ -9,7 +9,7 @@ import type { ServicioConsentimiento } from './consentimiento.js'
 import type { AlertaBienestar, Turno } from '../domain/types.js'
 import { DetectorAngustia } from '../domain/detector-angustia.js'
 import { construirPrompt, calcularBackoffMs, ejecutarConReintentos } from '../domain/ia.js'
-import { sanearRecuerdo } from '../domain/extraccion.js'
+import { sanearRecuerdo, extraerRecuerdoHeuristico } from '../domain/extraccion.js'
 import { textoDePregunta } from '../config/preguntas.js'
 import type { ServicioRecuerdos } from './recuerdos.js'
 import { ErrorIA } from '../domain/errors.js'
@@ -209,7 +209,10 @@ export class ProcesadorTurnos {
     etapa: string
   ): Promise<void> {
     const tipos = this.config.tipos.tipos.map((t) => t.id)
-    const extraido = sanearRecuerdo(crudo, tipos)
+    // Si el modelo no devuelve un recuerdo utilizable, se cae a lo que la
+    // persona dijo literalmente. Un turno nunca se queda sin recuerdo por un
+    // fallo de la IA: sería justo lo que ella percibe como "no se guarda".
+    const extraido = sanearRecuerdo(crudo, tipos) ?? extraerRecuerdoHeuristico(transcripcion)
     if (!extraido) return
     try {
       await this.recuerdos.crear(
