@@ -10,7 +10,7 @@ El audio de la entrevistada contiene información íntima (salud, duelos, econom
 
 - STT local con `faster-whisper` cuando está disponible (`STT_MODE=whisper`, servicio local).
 - Alternativa sin infraestructura: Web Speech API en el navegador (`STT_MODE=webspeech`), que transcribe en el dispositivo y solo envía el texto.
-- Modo demo (`STT_MODE=demo`) para desarrollo y pruebas.
+- Modo demo (`STT_MODE=demo`) para desarrollo y pruebas. Usa el texto que el navegador ya transcribió y no inventa una respuesta cuando no llega texto.
 - El audio bruto se guarda en almacenamiento propio (local o MinIO) y nunca se envía a un tercero.
 
 ## Coste
@@ -26,5 +26,6 @@ API de transcripción en la nube. Se descartó porque enviaría audio íntimo a 
 ## Consecuencias
 
 - El audio se conserva aunque la transcripción falle; el trabajo se reintenta.
+- Un error que no puede mejorar (por ejemplo, un audio sin texto) no se reintenta: el turno queda para revisión y la persona puede escribirlo.
 - La privacidad por diseño: el audio no sale de la infraestructura de la familia.
 - La calidad del reconocimiento se puede ajustar con el umbral de confianza configurado.

@@ -12,7 +12,7 @@ import { construirPrompt, calcularBackoffMs, ejecutarConReintentos } from '../do
 import { sanearRecuerdo, extraerRecuerdoHeuristico } from '../domain/extraccion.js'
 import { textoDePregunta } from '../config/preguntas.js'
 import type { ServicioRecuerdos } from './recuerdos.js'
-import { ErrorIA } from '../domain/errors.js'
+import { ErrorDominio, ErrorIA } from '../domain/errors.js'
 
 export interface ResultadoProcesado {
   ok: boolean
@@ -91,7 +91,11 @@ export class ProcesadorTurnos {
         return this.fallar(
           turno,
           intentosStt || 1,
-          error instanceof Error ? error.message.slice(0, 60) : 'stt_error'
+          error instanceof ErrorDominio
+            ? error.codigo
+            : error instanceof Error
+              ? error.message.slice(0, 60)
+              : 'stt_error'
         )
       }
     }
@@ -188,9 +192,11 @@ export class ProcesadorTurnos {
       const codigo =
         error instanceof ErrorIA
           ? `ia_${error.tipo}`
-          : error instanceof Error
-            ? error.message.slice(0, 60)
-            : 'ia_error'
+          : error instanceof ErrorDominio
+            ? error.codigo
+            : error instanceof Error
+              ? error.message.slice(0, 60)
+              : 'ia_error'
       return this.fallar(turno, intentosIa || 1, codigo)
     }
   }

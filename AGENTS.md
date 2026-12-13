@@ -144,17 +144,19 @@ docs/amenazas.md          modelo de amenazas
 | 10. Conversación → archivo | Completada | cada turno respondido deja un recuerdo en borrador; voz sin transcripción ya no rompe el turno; concordancia de género en las preguntas; envío duplicado corregido |
 | 11. Caducidad sin puertas cerradas | Completada | una sesión caducada rota a una nueva en vez de rechazar el turno; el cliente adopta la sesión devuelta; Reintentar reenvía; Hablar no se bloquea por un error; formato de audio real por navegador |
 | 12. Nada se pierde en silencio | Completada | una respuesta corta ("mi mamá") ya deja recuerdo; si la IA no devuelve nada se usa lo dicho; el micrófono falla con un mensaje accionable y pasa a escritura en vez de fingir que escucha |
+| 13. La voz no se inventa | Completada | sin transcripción no hay frase de relleno: el turno queda para revisión con `stt_sin_texto`, el audio se conserva y `/ella` pasa a escritura |
 
 ## Estado de verificación
 
-Última verificación completa: tras la fase 12. Build, 110 pruebas de API y 30
+Última verificación completa: tras la fase 13. Build, 113 pruebas de API y 31
 ejecuciones E2E (1 omitida, el spec de capturas) ejecutadas de verdad.
 
 - `npm run build`: shared, API y web compilan (Next 16.5.1 con Turbopack).
-- `npm test`: 110 pruebas en 27 archivos, todas pasan. `conversacion-a-recuerdo.test.ts`
+- `npm test`: 113 pruebas en 28 archivos, todas pasan. `conversacion-a-recuerdo.test.ts`
   cubre el hueco que dejaba la conversación sin archivo y `sesion-caducada.test.ts`
-  fija que caducar rota la sesión en vez de rechazar el turno.
-- `npm run test:e2e`: 30 ejecuciones pasan y 1 se omite (el spec de capturas). Incluye axe, seguridad, service worker y los tres tamaños de `/ella`.
+  fija que caducar rota la sesión en vez de rechazar el turno. `transcriptor-demo.test.ts`
+  fija que el modo demo usa el texto del navegador y nunca inventa uno.
+- `npm run test:e2e`: 31 ejecuciones pasan y 1 se omite (el spec de capturas). Incluye axe, seguridad, service worker y los tres tamaños de `/ella`.
 - `npm run config:validate`: configuración y entorno válidos.
 - `npm audit`: 6 avisos, todos en `vitest`/`vite` (herramientas de prueba, no se despliegan).
 - CSP con nonce: comprobada sobre el HTML servido, no solo sobre la cabecera. Todas las etiquetas `<script>` llevan el nonce de la respuesta (`apps/web/e2e/seguridad.spec.ts`).
@@ -192,6 +194,10 @@ ejecuciones E2E (1 omitida, el spec de capturas) ejecutadas de verdad.
 - **Contadores compartidos.** Puerto `AlmacenContadores` con adaptador de memoria y de Redis; `CONTADORES_MODE=redis` los comparte entre instancias y los límites por minuto de `@fastify/rate-limit` usan el mismo cliente. `test/contadores-redis.test.ts` (4 casos con un doble del cliente; sin servidor Redis real).
 - **Sesión en cookie `HttpOnly` (ADR 017).** El panel y el móvil usan cookies `HttpOnly` + `SameSite=Strict`; el enlace `?t=` se canjea una vez y desaparece de la URL; las fotos ya no lo llevan. Regla CSRF: una petición que cambia estado con cookie y sin `Origin` recibe `403`. La sesión se reemite en cada uso, así que caduca por inactividad (`JWT_TTL_HOURS`). `Bearer` sigue para clientes de API. `test/sesion-cookie.test.ts` (5 casos), `e2e/seguridad.spec.ts` (cookie sin token en el navegador) y `e2e/ella.flujos.spec.ts` (el `?t=` desaparece).
 - **Acceso de solo lectura, alta de cuentas, primer registro y tope diario (ADR 018).** Rol `lector` que ve el panel y el libro pero no cambia nada, ni exporta, ni lee la auditoría (regla central en el gancho de autenticación). `GET/POST/DELETE /api/v1/admin/familiares` con contraseña temporal de un solo uso y guardas de borrado; migración `20261210160000_rol_lector`. `REGISTRO_TOKEN` obligatorio en producción para el alta de la primera familia. `sesion.maxTurnosPorDia` (0 por defecto) corta al llegar al tope del día. `test/familia-lector.test.ts` (2), `test/registro-token.test.ts` (2), `test/tope-diario.test.ts` (2) y `e2e/solo-lectura.spec.ts` (1).
+
+### Cerrado después de la fase 12
+
+- **El modo demo no inventa voces (fase 13).** Cuando el navegador no transcribía nada, `DemoTranscriptor` devolvía una frase de relleno que acababa en el archivo familiar como si la persona la hubiera contado. Ahora usa solo el texto del navegador; sin texto, el turno queda `requiere_revision` con `stt_sin_texto`, el audio se conserva para la familia y `/ella` pasa a escritura con un mensaje que lo explica. Los errores de dominio 4xx ya no se reintentan: repetir no puede arreglar que no llegara texto. `test/transcriptor-demo.test.ts` (3), `test/conversacion-a-recuerdo.test.ts` (audio conservado e intento único) y `e2e/ella.flujos.spec.ts` (pasa a escritura).
 
 ### Pendiente, en este orden
 

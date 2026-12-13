@@ -61,7 +61,7 @@ describe('de la conversación al archivo', () => {
     }
   })
 
-  it('un turno de voz sin transcripción no rompe la conversación', async () => {
+  it('un turno de voz sin transcripción conserva el audio y pide revisión', async () => {
     const { app, contenedor, env } = await crearAppDePrueba({ recuerdos: 0 })
     try {
       const sesionId = await sesionActiva(app, env.DEVICE_DEMO_TOKEN)
@@ -96,8 +96,27 @@ describe('de la conversación al archivo', () => {
       const usuaria = (turnos.json().items as Array<Record<string, unknown>>).find(
         (t) => t.rol === 'usuaria'
       )
-      // Antes acababa en requiere_revision y la persona veía un error.
-      expect(usuaria?.estado).toBe('respondido')
+      // Sin texto no se inventa una respuesta: el turno queda para revisión y
+      // la persona ve que tiene que escribirlo (antes se guardaba una frase de
+      // relleno como si fuera algo que ella había contado).
+      expect(usuaria?.estado).toBe('requiere_revision')
+      expect(usuaria?.errorCodigo).toBe('stt_sin_texto')
+      // Reintentar no puede arreglar que no llegara texto: un solo intento.
+      expect(usuaria?.intentos).toBe(1)
+
+      // El audio sí se conserva y la familia puede recuperarlo.
+      const personaId = await personaIdDePrueba(contenedor)
+      const jwt = await loginAdmin(app, env)
+      const exportacion = await app.inject({
+        method: 'GET',
+        url: `/api/v1/admin/personas/${personaId}/exportacion`,
+        headers: { authorization: `Bearer ${jwt}` }
+      })
+      const archivado = exportacion
+        .json()
+        .sesiones.flatMap((s: { turnos: Array<Record<string, unknown>> }) => s.turnos)
+        .find((t: Record<string, unknown>) => t.id === usuaria?.id)
+      expect(archivado?.audioUrl).toBeTruthy()
     } finally {
       await cerrarApp(app, contenedor)
     }

@@ -79,6 +79,7 @@ El loop hizo **4 rondas**. Cada rechazo devolvió el trabajo a la fase correspon
 | Sesión en cookie `HttpOnly` con CSRF por origen y caducidad por inactividad | `test/sesion-cookie.test.ts` (5 casos), `e2e/seguridad.spec.ts` y `e2e/ella.flujos.spec.ts` |
 | Acceso de solo lectura, alta de cuentas con contraseña temporal, token de primer registro y tope diario opcional | `test/familia-lector.test.ts`, `test/registro-token.test.ts`, `test/tope-diario.test.ts` y `e2e/solo-lectura.spec.ts` |
 | Límites y bloqueo de login compartidos entre instancias con Redis | `test/contadores-redis.test.ts` (4 casos, con doble del cliente) |
+| La voz que no llega no se inventa: audio conservado, turno para revisión y salida por escritura | `test/transcriptor-demo.test.ts` (3 casos), `test/conversacion-a-recuerdo.test.ts` y `e2e/ella.flujos.spec.ts` |
 
 ## Puntos no verificados y cómo reproducirlos
 

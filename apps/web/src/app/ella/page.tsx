@@ -228,6 +228,14 @@ export default function PaginaElla() {
     (ultimo.estado === 'recibido' || ultimo.estado === 'transcribiendo')
   const fallo =
     !!ultimo && ultimo.rol === 'usuaria' && ultimo.estado === 'requiere_revision'
+  // Un turno puede quedar para revisión porque la IA falló o porque la voz no
+  // llegó transcrita. Solo en el segundo caso escribir es la salida inmediata.
+  const falloDeVoz = fallo && !!ultimo?.errorCodigo?.startsWith('stt_')
+
+  useEffect(() => {
+    if (falloDeVoz) setEscribiendo(true)
+  }, [falloDeVoz])
+
   const ultimoIA = [...turnosOrdenados].reverse().find((t) => t.rol === 'ia')
   const ultimoUsuario = [...turnosOrdenados].reverse().find((t) => t.rol === 'usuaria')
   const pregunta = ultimoIA?.texto ?? 'Hola, ¿empezamos a conversar?'
@@ -470,6 +478,8 @@ export default function PaginaElla() {
   const estadoTexto = (() => {
     if (enviando) return 'Guardando tu respuesta…'
     if (pendiente && !fallo) return 'Reconociendo tu voz y preparando la siguiente pregunta…'
+    if (falloDeVoz)
+      return 'No he podido entender tu voz, pero el audio está guardado. Escribe lo que querías contar y seguimos.'
     if (fallo)
       return 'No he podido preparar la siguiente pregunta. Tu respuesta está guardada. Puedes reintentarlo o cerrar.'
     return ''

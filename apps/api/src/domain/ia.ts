@@ -1,4 +1,5 @@
 import type { Limites } from '../config/limits.js'
+import { ErrorDominio } from './errors.js'
 
 export interface EntradaHistorial {
   rol: 'usuaria' | 'ia'
@@ -64,6 +65,11 @@ export function calcularBackoffMs(intento: number, limites: Limites): number {
 /**
  * Ejecuta una operación con reintentos exponenciales. La espera es real pero
  * corta en las pruebas (backoff configurable a 1 ms).
+ *
+ * Un error de dominio 4xx no se reintenta: repetir la misma petición no puede
+ * arreglarlo. Es el caso de un audio que llegó sin transcripción; esperar tres
+ * reintentos solo dejaría a la persona mirando un "te escucho" que ya no va a
+ * terminar.
  */
 export async function ejecutarConReintentos<T>(
   operacion: (intento: number) => Promise<T>,
@@ -77,6 +83,7 @@ export async function ejecutarConReintentos<T>(
       return { resultado: await operacion(intento), intentos: intento }
     } catch (error) {
       ultimoError = error
+      if (error instanceof ErrorDominio && error.status < 500) break
       if (intento < limiteReintentos) {
         await esperar(calcularBackoff(intento))
       }

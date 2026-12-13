@@ -21,20 +21,13 @@ export class WebSpeechTranscriptor implements Transcriptor {
 }
 
 /**
- * Transcriptor de demostración: mismo contrato que WebSpeech pero etiquetado
- * como demo. Permite usar la aplicación sin motor de voz instalado.
+ * Transcriptor de demostración: usa el texto que el navegador ya transcribió
+ * (igual que WebSpeech) y lo etiqueta como demo. Permite usar la aplicación sin
+ * motor de voz instalado, pero no inventa una respuesta cuando no llegó texto:
+ * si no hay transcripción, el turno queda para revisión y el audio se conserva.
  */
 export class DemoTranscriptor implements Transcriptor {
   readonly modo = 'demo'
-
-  /**
-   * Texto que se devuelve cuando el navegador no ha transcrito nada. Va marcado
-   * como demo a propósito: así el recorrido completo (turno → recuerdo) se
-   * puede probar sin motor de voz, y quien lo lea sabe que no es lo que dijo la
-   * persona.
-   */
-  static readonly TEXTO_DEMO =
-    'Esto es una respuesta de ejemplo del modo demostración, porque este navegador no ha transcrito la voz.'
 
   async transcribir(peticion: PeticionTranscripcion): Promise<ResultadoTranscripcion> {
     const alternativo = peticion.textoAlternativo?.trim()
@@ -44,13 +37,16 @@ export class DemoTranscriptor implements Transcriptor {
     if (!peticion.audio || peticion.audio.length === 0) {
       throw new ErrorDominio('stt_sin_audio', 'No hay audio que transcribir.')
     }
-    // Sin motor de voz no hay transcripción real: se devuelve el texto de demo
-    // en vez de dejar el turno en requiere_revision y romper la conversación.
-    return {
-      texto: DemoTranscriptor.TEXTO_DEMO,
-      confianza: 0,
-      origen: 'demo'
-    }
+    /*
+     * Sin motor de voz no hay transcripción posible, y aquí se acabó inventar
+     * una: el texto de relleno acababa en el archivo familiar como si fuera
+     * algo que la persona había contado. El audio queda guardado y el turno
+     * pide que se repita por escrito.
+     */
+    throw new ErrorDominio(
+      'stt_sin_texto',
+      'El navegador no transcribió la voz y no hay motor de voz configurado. El audio queda guardado.'
+    )
   }
 }
 

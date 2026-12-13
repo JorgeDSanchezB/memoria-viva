@@ -102,3 +102,45 @@ test('si la IA falla, la conversación muestra un mensaje claro y no se bloquea'
   await expect(page.getByText('Respuesta que se conserva')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Hablar' })).toBeEnabled()
 })
+
+test('si la voz no llega transcrita, no se inventa y la pantalla pasa a escritura', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/ella?t=${TOKEN}`)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20000 })
+
+  await page.route('**/api/v1/ella/sesiones/*/turnos', async (ruta) => {
+    if (ruta.request().method() !== 'POST') {
+      await ruta.continue()
+      return
+    }
+    await ruta.fulfill({
+      status: 202,
+      json: {
+        turno: {
+          id: '55555555-5555-4555-8555-555555555555',
+          sesionId: '66666666-6666-4666-8666-666666666666',
+          rol: 'usuaria',
+          estado: 'requiere_revision',
+          transcripcion: null,
+          texto: null,
+          intentos: 1,
+          errorCodigo: 'stt_sin_texto',
+          sugerenciaCierre: false,
+          createdAt: new Date().toISOString()
+        }
+      }
+    })
+  })
+
+  await page.getByRole('button', { name: 'Escribir' }).click()
+  await page.getByLabel('Escribe tu respuesta').fill('Lo que quería contar')
+  await page.getByRole('button', { name: 'Enviar' }).click()
+
+  // La frase de relleno del modo demo ya no existe: sin transcripción no hay
+  // texto que enseñar, solo el audio guardado y una salida por escritura.
+  await expect(page.getByText(/No he podido entender tu voz/)).toBeVisible()
+  await expect(page.getByLabel('Escribe tu respuesta')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Volver a hablar' })).toBeVisible()
+})
